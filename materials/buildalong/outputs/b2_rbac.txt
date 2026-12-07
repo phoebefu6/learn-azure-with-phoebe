@@ -1,0 +1,12 @@
+Storage Blob Data Reader 2a2b9908-6ea1-4ae2-8e65-a410df84e7d1
+  actions         ['Microsoft.Storage/storageAccounts/blobServices/containers/read', 'Microsoft.Storage/storageAccounts/blobServices/generateUserDelegationKey/action']
+  notActions      []
+  dataActions     ['Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read']
+  notDataActions  []
+amara      BLOB_READ    on container phi                -> not-granted 
+jonah      BLOB_WRITE   on container raw                -> allow       Storage Blob Data Contributor
+jonah      SA_DELETE    on storage account bmlakeprod   -> deny        stack lake-guard (denyDelete)
+-- with the custom role at bmlakeprod --
+lena       BLOB_READ    on container raw                -> allow       Brackenmoor Lake Auditor
+lena       BLOB_WRITE   on container raw                -> not-granted 
+lena       SA_LISTKEYS  on storage account bmlakeprod   -> not-granted 

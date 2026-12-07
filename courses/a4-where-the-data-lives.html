@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- social:start -->
+<meta name="description" content="Leader session 4 of 6. Where a data team's data actually lives on Azure: OLTP against analytics, the Azure SQL family from PaaS to IaaS, Cosmos DB and its partition key, and the storage account that becomes a data lake with one switch.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Learn with Phoebe">
+<meta property="og:title" content="Where the data lives - learn azure with phoebe">
+<meta property="og:description" content="Leader session 4 of 6. Managed Instance is Microsoft's 'Best for most migrations'; a Cosmos DB partition key cannot be changed; a data lake is a storage account with hierarchical namespace on.">
+<meta property="og:url" content="https://phoebefu6.github.io/learn-azure-with-phoebe/courses/a4-where-the-data-lives.html">
+<meta property="og:image" content="https://phoebefu6.github.io/learn-azure-with-phoebe/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Where the data lives - learn azure with phoebe">
+<meta name="twitter:description" content="Leader session 4 of 6. OLTP vs analytics, Azure SQL vs Cosmos DB, and the one switch that makes a lake.">
+<meta name="twitter:image" content="https://phoebefu6.github.io/learn-azure-with-phoebe/assets/og-cover.png">
+<!-- social:end -->
+<title>Leader session 4 · Where the data lives - learn azure with phoebe</title>
+<link rel="stylesheet" href="../assets/style.css?v=6">
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="wrap">
+    <span class="crumb"><a href="../index.html">learn-azure-with-phoebe</a> / Leader session 4 of 6</span>
+    <button class="btn" id="toggle-all" type="button">Expand all</button>
+    <button class="btn primary" id="zoom-toggle" type="button">Projector zoom: off</button>
+  </div>
+</div>
+
+<header class="masthead">
+  <div class="wrap">
+    <div class="eyebrow">Learn Azure with Phoebe · Leader track · Session 4 of 6</div>
+    <h1>Where the data <span class="accent">lives</span></h1>
+    <p class="sub">Every data platform argument eventually lands on one question: which store does this data belong in? Azure offers dozens of answers, and a data leader needs only three families to make most of the calls: the Azure SQL family for rows that change all day, Cosmos DB for documents at scale, and a storage account for files, which becomes a data lake with one switch. Tonight we sort Brackenmoor's data into them, and learn the one choice in each family that is hard to undo.</p>
+    <div class="chip-row">
+      <span class="chip level">🟡 Core</span>
+      <span class="chip audience">Data and AI leaders, managers, architects</span>
+      <span class="chip audience">No code, no account</span>
+      <span class="chip time">45 min</span>
+    </div>
+    <div class="agenda">
+      <span class="a1" style="flex:1">0-3 · Welcome</span>
+      <span class="a2" style="flex:4">3-18 · Two kinds of work, SQL and Cosmos DB, the lake</span>
+      <span class="a3" style="flex:5">18-40 · Build-along: the Brackenmoor store picker</span>
+      <span class="a4" style="flex:1">40-45 · Q&amp;A</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="section" id="intro">
+    <div class="section-kicker">
+      <span class="klabel">Part 0</span>
+      <h2>Where we start</h2>
+    </div>
+    <p class="lede">Sessions 1 to 3 drew the tree, the people and the permissions. None of that says where a single row of data sits. This session does, in the order a data leader meets the question: first the kind of work (writing bookings all day, or reading years of history), then the store that suits it. The map follows Microsoft's own DP-900 Azure Data Fundamentals outline, which is current and covers core data concepts, relational data and non-relational data on Azure. Brackenmoor Clinics, our constructed network of outpatient clinics, has five data sets waiting for a home: appointments, billing, lab results, clinic letters and BI extracts.</p>
+
+    <div class="legend">
+      <span class="pill">🎫 Clear all three quiz questions to stamp your passport</span>
+      <span class="pill">Live = presented in the 45 minutes</span>
+      <span class="pill">Self-study = the full depth, after class</span>
+      <span class="pill">★ Build-along = you make the artifact</span>
+    </div>
+
+    <div class="callout win">
+      <p><strong>★ What you walk out with tonight.</strong> A one-page store picker: every data set your team owns, the Azure store it belongs in, the one-line reason, and who reads it. Plus three sentences that end most store debates: Managed Instance is Microsoft's "Best for most migrations", a Cosmos DB partition key cannot be changed, and a data lake is a storage account with hierarchical namespace switched on.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-1">
+    <div class="section-kicker">
+      <span class="klabel">Part 1 · covers OLTP against analytics, and the semantic model</span>
+      <h2>Two kinds of work before any product name</h2>
+      <span class="tag concept">6 min live</span>
+    </div>
+    <p class="lede">Before choosing a store, name the work. The DP-900 module Explore core data concepts draws the line plainly: "The work performed by transactional systems is often referred to as Online Transactional Processing (OLTP)." Analytical systems are the opposite shape, "read-only (or read-mostly) systems that store vast volumes of historical data". One system takes thousands of small writes that must each be right; the other takes few writes and huge reads. Putting both on one engine is a common store mistake, and it stays invisible until a busy Monday morning.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 318" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The constructed Brackenmoor flow. On the left, front desks write all day into bm-appts, an Azure SQL database doing OLTP: many small writes as slots are booked, moved and cancelled. A nightly copy arrow carries the rows to bmlakeprod, the lake, where raw and curated Parquet files pile up as history. A read arrow goes on to Fabric, highlighted, which is read-mostly and holds the semantic model behind the clinic-ops and finance-bi dashboards. Under the boxes, the DP-900 quotes for OLTP, read-mostly analytics and the semantic model.">
+        <defs>
+          <filter id="a4aSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="17" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a4aHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a4aAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a4aH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a4aL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a4aS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+          .a4aA { font: 700 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #003E73; }
+          .a4aN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="a4aH" x="30" y="26">BRACKENMOOR (CONSTRUCTED): ONE BOOKING, TWO KINDS OF WORK</text>
+
+        <g filter="url(#a4aSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M80 58 L80 76 M130 58 L130 76 M180 58 L180 76 M230 58 L230 76" marker-end="url(#a4aAr)"/>
+          <rect x="40" y="80" width="230" height="130" rx="10" transform="rotate(-0.6 155 145)" fill="#FFFFFF"/>
+          <rect x="56" y="152" width="36" height="18" rx="3" transform="rotate(-3 74 161)" fill="#EFF6FC"/>
+          <rect x="100" y="152" width="36" height="18" rx="3" transform="rotate(2 118 161)" fill="#EFF6FC"/>
+          <rect x="144" y="152" width="36" height="18" rx="3" transform="rotate(-2 162 161)" fill="#EFF6FC"/>
+          <rect x="188" y="152" width="36" height="18" rx="3" transform="rotate(3 206 161)" fill="#EFF6FC"/>
+          <path d="M274 160 L346 160" marker-end="url(#a4aAr)"/>
+          <rect x="350" y="80" width="200" height="130" rx="10" transform="rotate(0.5 450 145)" fill="#EFF6FC"/>
+          <rect x="366" y="150" width="168" height="44" rx="6" fill="url(#a4aHc)"/>
+          <path d="M554 160 L626 160" marker-end="url(#a4aAr)"/>
+          <rect x="630" y="80" width="220" height="130" rx="10" transform="rotate(-0.5 740 145)" fill="#FFB900"/>
+        </g>
+
+        <text class="a4aA" x="40" y="50">front desks write all day</text>
+        <text class="a4aL" x="56" y="104">bm-appts (Azure SQL)</text>
+        <text class="a4aS" x="56" y="122">OLTP: many small writes</text>
+        <text class="a4aS" x="56" y="138">book, move, cancel a slot</text>
+        <text class="a4aS" x="282" y="146">nightly</text>
+        <text class="a4aL" x="366" y="104">bmlakeprod (the lake)</text>
+        <text class="a4aS" x="366" y="122">raw, curated: Parquet files</text>
+        <text class="a4aS" x="366" y="138">history piles up here</text>
+        <text class="a4aS" x="574" y="146">read</text>
+        <text class="a4aL" x="646" y="104">Fabric: read-mostly</text>
+        <text class="a4aL" x="646" y="124">semantic model</text>
+        <text class="a4aL" x="646" y="144">dashboards for clinic-ops</text>
+        <text class="a4aL" x="646" y="164">and finance-bi</text>
+        <text class="a4aA" x="40" y="234">write path: OLTP</text>
+        <text class="a4aA" x="630" y="234">read path: analytics</text>
+
+        <text class="a4aN" x="30" y="262">"Online Transactional Processing (OLTP)" is the work transactional systems do. (DP-900 module)</text>
+        <text class="a4aN" x="30" y="282">Analytics: "read-only (or read-mostly) systems that store vast volumes of historical data".</text>
+        <text class="a4aN" x="30" y="302">The OLAP model is "today more commonly called a semantic model". Yellow is where the reads belong.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - bookings are written in one place and read in another; the nightly copy is what keeps them apart</figcaption>
+    </figure>
+
+    <details class="card" open>
+      <summary><span class="mode live">Live</span>Two kinds of work, two shapes of store<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>A transactional system lives on small, frequent writes that must each be complete and correct. The DP-900 module explains this with ACID: a booking either commits whole or not at all, and two front desks cannot both take the last 9:20 slot. That is the work Brackenmoor's appointments database, <code>bm-appts</code>, does all day.</p>
+        <p>An analytical system has the opposite profile. It takes data in bulk, keeps years of it, and serves big reads: no-show rates by clinic, slot use by month, revenue by service line. The module calls these "read-only (or read-mostly)". The leader's rule that falls out of this is simple: never point the analysts at the booking system. Copy the rows to an analytical store on a schedule (nightly is enough for most clinic reporting), and let the two systems fail and scale separately. How that copy is designed is pipeline work, covered in <a href="https://phoebefu6.github.io/learn-data-pipelines-with-phoebe/">Learn Data Pipelines with Phoebe</a>; tonight only the split matters.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>What DP-900 calls the semantic model<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Older material talks about OLAP cubes. The DP-900 module now says the OLAP model is "today more commonly called a semantic model": the layer that names the measures and relationships a dashboard reads, so that "no-show rate" means one thing in every report. In Fabric, a semantic model sits on top of the lakehouse or warehouse tables and the reports read it, not the raw files. The same unit describes the medallion layers, bronze, silver and gold, which map loosely onto Brackenmoor's <code>raw</code> and <code>curated</code> containers. How to model the tables underneath a semantic model, star schemas and all, belongs to <a href="https://phoebefu6.github.io/learn-data-warehouse-with-phoebe/">Learn Data Warehouse with Phoebe</a>. Session 5 draws where the semantic model sits inside Fabric.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The warehouse that was really a booking system.</strong> A clinic group's reporting team is given read access to the appointments database because it is "where the data is". The month-end report scans two years of bookings, and it runs at 9 on Monday morning, which is exactly when the front desks are busiest. Bookings slow down, the database gets a bigger tier, and the bill rises to pay for reports the booking system was never meant to serve. A nightly copy to the lake would have kept the reports off the booking system altogether. The story is a constructed composite of a common pattern.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-2">
+    <div class="section-kicker">
+      <span class="klabel">Part 2 · covers the Azure SQL family and Cosmos DB</span>
+      <h2>Rows and documents: the SQL ladder and Cosmos DB</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">The Azure SQL family is one engine sold three ways, and the difference is how much of the server you run yourself. Microsoft's Azure SQL IaaS vs PaaS page sets them side by side: Azure SQL Database (PaaS, up to 128 TB), Azure SQL Managed Instance (PaaS, "almost 100% feature parity", "Best for most migrations", up to 16 TB) and SQL Server on Azure VMs (IaaS, "100% SQL Server compatibility and operating system-level access", up to 256 TB). Beside the ladder sits Cosmos DB, the non-relational option, which speaks six APIs and asks you one question up front that you can never take back.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 318" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Left: a ladder of three Azure SQL options with an arrow up the side from Microsoft runs more to you run more. Top: SQL Server on Azure VMs, IaaS, up to 256 TB, operating system-level access. Middle, highlighted: Azure SQL Managed Instance, PaaS, up to 16 TB, almost 100 percent feature parity, best for most migrations. Bottom: Azure SQL Database, PaaS, up to 128 TB. Right: Azure Cosmos DB with six APIs, NoSQL, MongoDB, PostgreSQL, Apache Cassandra, Apache Gremlin and Table; the partition key is chosen once and one request unit is a point read of an item of about 1 KB.">
+        <defs>
+          <filter id="a4bSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="29" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a4bHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a4bAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a4bH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a4bL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a4bS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+          .a4bA { font: 700 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #003E73; }
+          .a4bN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="a4bH" x="30" y="26">THE AZURE SQL LADDER, AND COSMOS DB BESIDE IT</text>
+
+        <g filter="url(#a4bSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M36 262 L36 64" stroke="#0078D4" stroke-width="4" marker-end="url(#a4bAr)"/>
+          <rect x="60" y="60" width="440" height="56" rx="8" transform="rotate(0.5 280 88)" fill="#FFFFFF"/>
+          <rect x="60" y="130" width="440" height="56" rx="8" transform="rotate(-0.6 280 158)" fill="#FFB900"/>
+          <rect x="60" y="200" width="440" height="56" rx="8" transform="rotate(0.4 280 228)" fill="#FFFFFF"/>
+          <rect x="540" y="60" width="310" height="196" rx="12" transform="rotate(-0.4 695 158)" fill="#E5FAFF"/>
+          <rect x="556" y="114" width="135" height="26" rx="6" transform="rotate(-1.5 623 127)" fill="#FFFFFF"/>
+          <rect x="704" y="114" width="135" height="26" rx="6" transform="rotate(1.2 771 127)" fill="#FFFFFF"/>
+          <rect x="556" y="146" width="135" height="26" rx="6" transform="rotate(1 623 159)" fill="#FFFFFF"/>
+          <rect x="704" y="146" width="135" height="26" rx="6" transform="rotate(-1.4 771 159)" fill="#FFFFFF"/>
+          <rect x="556" y="178" width="135" height="26" rx="6" transform="rotate(-1 623 191)" fill="#FFFFFF"/>
+          <rect x="704" y="178" width="135" height="26" rx="6" transform="rotate(1.6 771 191)" fill="#FFFFFF"/>
+        </g>
+
+        <text class="a4bA" x="60" y="50">you run more</text>
+        <text class="a4bL" x="76" y="84">SQL Server on Azure VMs · IaaS · up to 256 TB</text>
+        <text class="a4bS" x="76" y="103">"operating system-level access": you patch and run it</text>
+        <text class="a4bL" x="76" y="154">Azure SQL Managed Instance · PaaS · up to 16 TB</text>
+        <text class="a4bL" x="76" y="174">"almost 100% feature parity", "Best for most migrations"</text>
+        <text class="a4bL" x="76" y="224">Azure SQL Database · PaaS · up to 128 TB</text>
+        <text class="a4bS" x="76" y="243">one database; Microsoft runs the server</text>
+        <text class="a4bA" x="60" y="280">Microsoft runs more</text>
+
+        <text class="a4bL" x="556" y="84">Azure Cosmos DB</text>
+        <text class="a4bS" x="556" y="102">one service, six APIs</text>
+        <text class="a4bL" x="568" y="132">NoSQL</text>
+        <text class="a4bL" x="716" y="132">MongoDB</text>
+        <text class="a4bL" x="568" y="164">PostgreSQL</text>
+        <text class="a4bL" x="716" y="164">Apache Cassandra</text>
+        <text class="a4bL" x="568" y="196">Apache Gremlin</text>
+        <text class="a4bL" x="716" y="196">Table</text>
+        <text class="a4bS" x="556" y="226">partition key: chosen once, never changed</text>
+        <text class="a4bS" x="556" y="244">1 RU = point read of an item of about 1 KB</text>
+
+        <text class="a4bN" x="30" y="304">Sizes are Microsoft's maximums. Pick by how much server you want to run, not by size.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the yellow rung is Microsoft's own default for a migration; Cosmos DB's hard choice is the partition key</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Picking the SQL option by how much you want to run<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Read the ladder from the bottom. <strong>Azure SQL Database</strong> is a single database as a service: Microsoft runs the server, the patching and the backups, and you get up to 128 TB. It suits a new application like Brackenmoor's booking system, built for Azure from day one. <strong>Managed Instance</strong> is a whole SQL Server instance as a service, with "almost 100% feature parity" to the SQL Server a team already runs on premises; the IaaS vs PaaS page calls it "Best for most migrations", and its ceiling is lower at 16 TB. <strong>SQL Server on Azure VMs</strong> is the full product on a virtual machine you manage, with "100% SQL Server compatibility and operating system-level access" and up to 256 TB; you take it when you need the operating system itself, and you take the patching with it.</p>
+        <p>The leader's question is not "which is best?" but "how much of a server do we want to run?". Every rung up buys control and costs people. A migration of an existing estate usually starts at Managed Instance; a new workload usually starts at SQL Database; the VM rung is the exception you justify in writing.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Cosmos DB: the partition key is forever<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Cosmos DB stores documents and spreads them across partitions by a <strong>partition key</strong> you name when you create a container. The Cosmos DB partitioning page is blunt about two limits: "Each logical partition can store up to 20 GB of data", and the partition key can't be changed. Microsoft's advice is a key with many distinct values that spreads requests evenly. Get it wrong and one partition fills up and takes most of the traffic while the rest sit idle.</p>
+        <p>Builder session 4 tests that on 20,000 constructed appointment documents (a real run on constructed data, DuckDB 2.0.1). Keyed by <code>/clinicId</code> there are 5 partitions and the largest holds 45.0% of all the data; keyed by <code>/day</code>, 30 partitions and the largest holds 3.5%; keyed by <code>/patientRef</code>, 7,343 partitions and the largest holds 0.0% when rounded. The org chart's favourite key is the worst one. See <a href="b4-azure-sql-and-cosmos-db-by-hand.html">Azure SQL and Cosmos DB by hand</a> for the run itself.</p>
+        <p>The meter is the request unit. The Request Units page sets the reference point: "reading a single item by its ID and partition key uses one request unit. The item should be about 1 KB in size." You pay for throughput in one of three ways: provisioned, in increments of 100 RU/s; serverless; or autoscale. The six APIs (NoSQL, MongoDB, PostgreSQL, Apache Cassandra, Apache Gremlin and Table) change how you talk to the data, not the fact that the partition key decides where it sits.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The partition key chosen in the kickoff meeting.</strong> A team moving clinic documents to Cosmos DB picks the clinic as the partition key, because that is how the business is organised and how every report is filtered. It works in testing. In production the biggest site carries almost half the data and most of the requests, and the fix is not a setting: it is a new container and a full copy. The story is a constructed composite; the 45.0% figure is builder session 4's real run on constructed data.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-3">
+    <div class="section-kicker">
+      <span class="klabel">Part 3 · covers files and objects: Blob Storage and Azure Data Lake Storage</span>
+      <h2>Files and objects: the switch that makes a lake</h2>
+      <span class="tag concept">4 min live</span>
+    </div>
+    <p class="lede">Not everything is a row or a document. Lab-result files, Parquet extracts and exported PDFs are files, and on Azure files live in a storage account. Microsoft's storage account overview recommends Standard general-purpose v2 for "most scenarios". The part that surprises leaders arriving from other clouds is that a data lake is not a separate product: the Azure Data Lake Storage page says it "isn't a dedicated service or account type". It is a storage account with hierarchical namespace switched on.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 320" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two copies of the storage account bmlakeprod side by side. Left, hierarchical namespace off: the blob endpoint, flat names in which the slash is just part of each name, three blob names starting raw and curated, and renaming a folder means copying every blob. Right, highlighted, hierarchical namespace on: the dfs endpoint, a real directory tree raw, then 2026/11/01, then appts.parquet; renaming raw is one atomic operation, and the account type is still Standard general-purpose v2.">
+        <defs>
+          <filter id="a4cSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="43" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a4cHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a4cAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a4cH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a4cL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a4cS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+          .a4cN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="a4cH" x="30" y="26">ONE STORAGE ACCOUNT, ONE SWITCH: HIERARCHICAL NAMESPACE</text>
+
+        <g filter="url(#a4cSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="30" y="50" width="400" height="210" rx="12" transform="rotate(-0.4 230 155)" fill="#FFFFFF"/>
+          <rect x="46" y="106" width="300" height="24" rx="5" transform="rotate(-1 196 118)" fill="#EFF6FC"/>
+          <rect x="46" y="138" width="300" height="24" rx="5" transform="rotate(0.8 196 150)" fill="#EFF6FC"/>
+          <rect x="46" y="170" width="300" height="24" rx="5" transform="rotate(-0.6 196 182)" fill="#EFF6FC"/>
+          <rect x="450" y="50" width="400" height="210" rx="12" transform="rotate(0.4 650 155)" fill="#FFB900"/>
+          <rect x="466" y="106" width="120" height="24" rx="5" transform="rotate(-1.5 526 118)" fill="#FFFFFF"/>
+          <rect x="500" y="138" width="140" height="24" rx="5" transform="rotate(1.2 570 150)" fill="#FFFFFF"/>
+          <rect x="534" y="170" width="150" height="24" rx="5" transform="rotate(-1 609 182)" fill="#FFFFFF"/>
+          <path d="M480 132 L480 150 L498 150"/>
+          <path d="M514 164 L514 182 L532 182"/>
+        </g>
+
+        <text class="a4cL" x="46" y="74">bmlakeprod, hierarchical namespace off</text>
+        <text class="a4cS" x="46" y="92">blob.core.windows.net: flat names</text>
+        <text class="a4cS" x="58" y="122">raw/2026/11/01/appts.parquet</text>
+        <text class="a4cS" x="58" y="154">raw/2026/11/02/appts.parquet</text>
+        <text class="a4cS" x="58" y="186">curated/appts_by_clinic.parquet</text>
+        <text class="a4cS" x="46" y="226">rename a "folder" = copy every blob under it</text>
+        <text class="a4cS" x="46" y="244">the "/" is just part of each name</text>
+
+        <text class="a4cL" x="466" y="74">bmlakeprod, hierarchical namespace on</text>
+        <text class="a4cL" x="466" y="92">dfs.core.windows.net: real directories</text>
+        <text class="a4cL" x="478" y="122">raw/</text>
+        <text class="a4cL" x="512" y="154">2026/11/01/</text>
+        <text class="a4cL" x="546" y="186">appts.parquet</text>
+        <text class="a4cL" x="466" y="226">rename raw/ = one atomic operation</text>
+        <text class="a4cL" x="466" y="244">same account type: Standard GPv2</text>
+
+        <text class="a4cN" x="30" y="286">"Isn't a dedicated service or account type": a lake is a GPv2 account with the switch on.</text>
+        <text class="a4cN" x="30" y="306">GPv2 is "Recommended for most scenarios". Names: 3-24 lowercase letters and numbers.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the yellow account is the lake: same storage account, hierarchical namespace on, directories that rename in one step</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>A lake is a storage account with one switch on<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>A plain storage account holds blobs in containers, and the names look like folders but are not: <code>raw/2026/11/01/appts.parquet</code> is one long name with slashes in it. Rename the "folder" and every blob under it has to be copied. Switch on <strong>hierarchical namespace</strong> and the same account gets real directories, a second endpoint at <code>dfs.core.windows.net</code>, and atomic directory rename and delete, which is what Spark, Fabric and every other analytics engine expect from a lake. The Azure Data Lake Storage page says it directly: Data Lake Storage "isn't a dedicated service or account type".</p>
+        <p>For a leader that means two decisions on one form. The account type is Standard general-purpose v2, "Recommended for most scenarios". The switch is hierarchical namespace, and it is decided when the account is created, so it belongs in the design review, not in the first sprint. Brackenmoor's <code>bmlakeprod</code> has it on; its containers <code>raw</code>, <code>curated</code> and <code>phi</code> are the top-level directories of the lake. Builder session 1 lays one out by hand in <a href="b1-adls-gen2-layout-and-parquet.html">ADLS Gen2 layout and Parquet</a>, and session 5 shows that Fabric's OneLake is built on the same technology.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Which store for which Brackenmoor data<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>With the three families on the table, Brackenmoor's constructed data sorts itself quickly:</p>
+        <table class="clean">
+          <tr><th>Data set</th><th>Store</th><th>Why</th></tr>
+          <tr><td>Appointments</td><td>Azure SQL Database, <code>bm-appts</code></td><td>OLTP: many small writes, each booking must commit whole</td></tr>
+          <tr><td>Billing</td><td>Azure SQL</td><td>Transactional too: money is the last place to relax consistency</td></tr>
+          <tr><td>Clinic letters as JSON</td><td>Cosmos DB for NoSQL</td><td>Documents of varying shape; partition key chosen for spread, not for the org chart</td></tr>
+          <tr><td>Lab-result files and Parquet</td><td>ADLS: <code>bmlakeprod</code>, container <code>phi</code></td><td>Files, read in bulk by analytics engines</td></tr>
+          <tr><td>BI extracts</td><td>ADLS: <code>bmlakeprod</code>, container <code>curated</code>, read by Fabric</td><td>Read-mostly history behind the semantic model</td></tr>
+        </table>
+        <p>One honest line about the lab results: they are sensitive patient data, so the container they live in and who can read it decide more than which engine reads them. Session 3 covered how access to <code>phi</code> is granted and inherited; the general theory of access control lives in <a href="https://phoebefu6.github.io/learn-data-access-control-with-phoebe/">Learn Data Access Control with Phoebe</a>. Nothing on this page is a compliance promise; it is a sorting exercise.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The lake that was only a container.</strong> A team creates its first storage account from a tutorial, leaves hierarchical namespace off, and calls it the data lake. Pipelines write date folders into it for a year. Then the layout needs to change from <code>raw/date/clinic</code> to <code>raw/clinic/date</code>, and the "rename" turns out to be a copy of every file. The account was fine; the switch was never on. The story is a constructed composite of a common pattern.</p>
+    </div>
+  </section>
+
+  <section class="section" id="demo-1">
+    <div class="section-kicker">
+      <span class="klabel">Build-along</span>
+      <h2>The Brackenmoor store picker, on one sheet</h2>
+      <span class="tag demo">★ 22 min · everyone builds</span>
+    </div>
+    <p class="lede">No portal and no account. A sheet of paper with four columns: data set, store, the one-line reason, and who reads it. Brackenmoor's five data sets are the worked example, all constructed; once you have done them, do the same for five data sets your own team owns. The reader column is the one people skip, and it is the one that turns this sheet into an access decision.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 304" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A hand-drawn worksheet with four columns: data set, store, why, and who reads it. Five rows for the constructed Brackenmoor Clinics: appointments, billing, lab results, clinic letters and BI extracts. Only the appointments row is filled: Azure SQL bm-appts, many small writes with one row per slot, read by the front desks and a nightly copy. The other store cells hold a question mark. A yellow tab asks which row holds patient data.">
+        <defs>
+          <filter id="a4dSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="53" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a4dHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a4dAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a4dH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a4dL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a4dS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+          .a4dN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+        </style>
+
+        <g filter="url(#a4dSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="30" y="24" width="820" height="202" rx="8" transform="rotate(-0.3 440 125)" fill="#FFFFFF"/>
+          <path d="M30 56 L850 56"/>
+          <path d="M200 24 L200 226 M400 24 L400 226 M650 24 L650 226" stroke="#C8C6C4"/>
+          <path d="M40 90 L840 90 M40 124 L840 124 M40 158 L840 158 M40 192 L840 192" stroke="#EDEBE9"/>
+          <rect x="36" y="60" width="808" height="28" rx="4" fill="#EFF6FC" stroke="#EFF6FC"/>
+          <rect x="30" y="240" width="300" height="28" rx="6" transform="rotate(0.8 180 254)" fill="#FFB900"/>
+        </g>
+
+        <text class="a4dH" x="44" y="45">data set</text>
+        <text class="a4dH" x="214" y="45">store</text>
+        <text class="a4dH" x="414" y="45">why</text>
+        <text class="a4dH" x="664" y="45">who reads it</text>
+        <text class="a4dL" x="44" y="78">appointments</text>
+        <text class="a4dS" x="214" y="78">Azure SQL (bm-appts)</text>
+        <text class="a4dS" x="414" y="78">many small writes, one row per slot</text>
+        <text class="a4dS" x="664" y="78">front desks; nightly copy</text>
+        <text class="a4dL" x="44" y="112">billing</text>
+        <text class="a4dS" x="214" y="112">?</text>
+        <text class="a4dL" x="44" y="146">lab results</text>
+        <text class="a4dS" x="214" y="146">?</text>
+        <text class="a4dL" x="44" y="180">clinic letters</text>
+        <text class="a4dS" x="214" y="180">?</text>
+        <text class="a4dL" x="44" y="214">BI extracts</text>
+        <text class="a4dS" x="214" y="214">?</text>
+        <text class="a4dL" x="44" y="259">Which row holds patient data?</text>
+
+        <text class="a4dN" x="350" y="259">Constructed rows. Fill four, then compare with Part 3.</text>
+        <text class="a4dN" x="30" y="290">Four columns, one row per data set. The reader column is the access decision.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the rows are constructed for Brackenmoor; the four columns are the part to copy</figcaption>
+    </figure>
+
+    <div class="steps">
+      <div class="step">
+        <p><strong>List five data sets and name the work each one does.</strong> For each, write "OLTP" if it takes small writes all day, "analytics" if it is read in bulk, or "files" if it arrives as files. Do not write a product name yet. If a data set does both, it is two data sets: the live one and its copy.</p>
+        <div class="prompt-box good"><span class="label">★ Brackenmoor's five, by kind of work</span>appointments     OLTP       (front desks book, move, cancel)
+billing          OLTP       (invoices and payments)
+lab results      files      (result files, later Parquet)
+clinic letters   documents  (JSON, varying shape)
+BI extracts      analytics  (read-mostly history)</div>
+      </div>
+      <div class="step">
+        <p><strong>Fill the worked example: appointments.</strong> Store, reason, reader. The reason should be one line a finance director would accept, and the reader column should name people or apps, not "the business".</p>
+        <div class="prompt-box good"><span class="label">★ Worked example: appointments</span>Data set:   appointments
+Store:      Azure SQL Database (bm-appts, in rg-sql, bm-data-prod)
+Why:        OLTP: many small writes; each booking commits whole or not at all
+Who reads:  the booking app writes; a nightly copy to bmlakeprod raw/ feeds analytics
+Not:        analysts querying bm-appts directly</div>
+      </div>
+      <div class="step">
+        <p><strong>Place the files, and say who may read them.</strong> Lab results arrive as files and are read in bulk, so they belong in the lake. They are also sensitive patient data, so the container and its readers are the real decision.</p>
+        <div class="prompt-box good"><span class="label">★ Lab results</span>Data set:   lab results
+Store:      ADLS: bmlakeprod (hierarchical namespace on), container phi
+Why:        files in, Parquet out, read in bulk by analytics engines
+Who reads:  named groups only, granted on phi itself (session 3's scope rules)
+Watch:      sensitive patient data: the container's access decides more than the engine</div>
+      </div>
+      <div class="step">
+        <p><strong>Place the documents, and pick the partition key on paper.</strong> Clinic letters are JSON of varying shape, a fit for Cosmos DB for NoSQL. Write down the partition key you would choose and why, then check it against builder session 4's numbers.</p>
+        <div class="prompt-box good"><span class="label">★ Clinic letters, with builder session 4's run (constructed data)</span>Data set:   clinic letters (JSON)
+Store:      Cosmos DB for NoSQL
+Key:        a high-cardinality field such as /patientRef, never /clinicId
+Evidence:   20,000 constructed appointment documents, real run:
+            /clinicId     5 partitions, largest holds 45.0% of all data
+            /day         30 partitions, largest holds  3.5%
+            /patientRef 7343 partitions, largest holds  0.0%
+Remember:   the key can't be changed; each logical partition holds up to 20 GB</div>
+      </div>
+      <div class="step">
+        <p><strong>Finish billing and BI extracts, then do your own five.</strong> Billing follows appointments; BI extracts follow Part 1's read path. Then copy the four columns for your own team's data sets, and circle any row where the reader column is empty.</p>
+        <div class="prompt-box good"><span class="label">★ The last two rows</span>billing       Azure SQL      transactional; consistency matters    billing app, finance
+BI extracts   bmlakeprod     read-mostly history, curated/         Fabric semantic model,
+              (curated)                                           lena (bi-analysts)</div>
+      </div>
+    </div>
+
+    <div class="prompt-box bad"><span class="label">✗ Two shortcuts that look simpler on paper</span>everything in one Azure SQL database: the month-end report and the 9 am bookings share one server
+everything in Cosmos DB with partition key /clinicId: one partition ends up holding 45.0% of the data
+(builder session 4, real run on constructed data)</div>
+
+    <div class="callout tip">
+      <p><strong>Ask "what kind of work?" before "which database?".</strong> When someone proposes a store, ask whether the data is written in small pieces all day, read in bulk, or arrives as files. The answer picks the family; the family's one hard choice (the SQL rung, the partition key, the namespace switch) is the thing to put in the design review.</p>
+    </div>
+  </section>
+
+  <section class="section" id="exercise">
+    <div class="section-kicker">
+      <span class="klabel">Homework</span>
+      <h2>Before session 5</h2>
+      <span class="tag exercise">30 min</span>
+    </div>
+    <ol>
+      <li><strong>Find the report on the booking system.</strong> Ask whether any dashboard or scheduled report reads directly from an OLTP database. If one does, note when it runs and what the database's busiest hour is.</li>
+      <li><strong>Find your SQL rung.</strong> For each Azure SQL workload your team runs, write which rung it sits on: SQL Database, Managed Instance or SQL Server on VMs, and who patches it.</li>
+      <li><strong>Find the partition keys.</strong> If your team uses Cosmos DB, list each container's partition key and ask whether anyone has checked how evenly it spreads. The key cannot be changed, so the check is worth doing early.</li>
+      <li><strong>Find the switch.</strong> For the storage account your team calls the lake, check whether hierarchical namespace is on. Session 5 builds Fabric on top of exactly this kind of store.</li>
+    </ol>
+  </section>
+
+  <section class="section" id="quiz">
+    <div class="section-kicker">
+      <span class="klabel">Check yourself</span>
+      <h2>Three questions</h2>
+    </div>
+    <p>Clear all three and leader session 4 gets stamped in your passport.</p>
+
+    <div class="quiz-q" data-answer="1">
+      <p class="qtext">1 · Brackenmoor wants to lift an existing on-premises SQL Server estate onto Azure with as few changes as possible. Which option does Microsoft call "Best for most migrations"?</p>
+      <button class="qopt" type="button">A · Azure SQL Database, because it is the most managed</button>
+      <button class="qopt" type="button">B · Azure SQL Managed Instance</button>
+      <button class="qopt" type="button">C · SQL Server on Azure VMs, because it is the largest</button>
+      <button class="qopt" type="button">D · Cosmos DB for NoSQL</button>
+      <p class="qwhy">The Azure SQL IaaS vs PaaS page describes Managed Instance with "almost 100% feature parity" and "Best for most migrations". SQL Server on VMs gives full operating system access, but you run the server; SQL Database is a single managed database built for new applications.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="3">
+      <p class="qtext">2 · A Cosmos DB container was created with partition key <code>/clinicId</code>, and one partition now holds most of the data. Can the team change the partition key on that container?</p>
+      <button class="qopt" type="button">A · Yes, in the container's settings at any time</button>
+      <button class="qopt" type="button">B · Yes, by raising the provisioned RU/s</button>
+      <button class="qopt" type="button">C · Only if the account is serverless</button>
+      <button class="qopt" type="button">D · No: the partition key can't be changed once the container exists</button>
+      <p class="qwhy">The Cosmos DB partitioning page says the partition key can't be changed, so in practice the fix is a new container with a better key and a copy of the data. Builder session 4's run on constructed data shows why it matters: by <code>/clinicId</code>, one partition holds 45.0% of the data.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="0">
+      <p class="qtext">3 · What makes an Azure storage account a data lake?</p>
+      <button class="qopt" type="button">A · Hierarchical namespace switched on, which adds real directories and the dfs endpoint</button>
+      <button class="qopt" type="button">B · Buying Azure Data Lake Storage as a separate account type</button>
+      <button class="qopt" type="button">C · Choosing the archive access tier</button>
+      <button class="qopt" type="button">D · Storing Parquet files instead of CSV</button>
+      <p class="qwhy">The Azure Data Lake Storage page says it "isn't a dedicated service or account type". It is a capability of a storage account with hierarchical namespace on, which gives directories, <code>dfs.core.windows.net</code> and atomic directory rename.</p>
+    </div>
+
+    <p class="quiz-score"></p>
+  </section>
+
+  <section class="section" id="official">
+    <div class="section-kicker">
+      <span class="klabel">Sources covered</span>
+      <h2>What this session teaches, and where it came from</h2>
+    </div>
+    <div class="covered">
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">OLTP, read-mostly analytics, ACID, the semantic model, medallion layers</span><span class="note">DP-900 module Explore core data concepts, units 5 and 6, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Azure SQL Database, Managed Instance, SQL Server on VMs and their sizes</span><span class="note">Azure SQL IaaS vs PaaS, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Cosmos DB APIs, partitioning, the 20 GB logical partition, request units, throughput modes</span><span class="note">Cosmos DB partitioning; Request Units; Azure Cosmos DB documentation hub, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Storage account types, GPv2, naming, endpoints</span><span class="note">Storage account overview, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Hierarchical namespace, the dfs endpoint, atomic directory rename</span><span class="note">Azure Data Lake Storage introduction, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">DP-900 is current; domains 1 to 3</span><span class="note">DP-900 study guide, Microsoft Learn, read 7 December 2026 (skills measured as of July 21, 2026)</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">Partition-key comparison: 45.0%, 3.5%, 0.0%</span><span class="note">Builder session 4's real run (DuckDB 2.0.1) on 20,000 constructed appointment documents</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">Brackenmoor Clinics, the store picker and the three real-world stories</span><span class="note">Constructed: a fictional clinic network and composites of common patterns</span></div>
+    </div>
+    <p class="mono" style="margin-top:14px">Every fact on this page, and its verification tier, is recorded in the course's source map.</p>
+  </section>
+
+  <section class="cheat" id="cheatsheet">
+    <h3>Leader session 4 cheat sheet <span>· pin this</span></h3>
+    <div class="grid-2">
+      <div class="cheat-item"><b>Name the work first</b><span>OLTP is small writes all day; analytics is "read-only (or read-mostly)". Never report off the booking system.</span></div>
+      <div class="cheat-item"><b>The SQL ladder</b><span>SQL Database (PaaS, 128 TB), Managed Instance (PaaS, 16 TB), SQL Server on VMs (IaaS, 256 TB).</span></div>
+      <div class="cheat-item"><b>Migrations</b><span>Managed Instance: "almost 100% feature parity", "Best for most migrations".</span></div>
+      <div class="cheat-item"><b>Cosmos DB</b><span>Six APIs. Partition key can't be changed; 20 GB per logical partition; 1 RU = point read of about 1 KB.</span></div>
+      <div class="cheat-item"><b>The lake</b><span>A GPv2 storage account with hierarchical namespace on: directories, dfs endpoint, atomic rename.</span></div>
+      <div class="cheat-item"><b>Patient files</b><span>For sensitive data, the container and its readers decide more than the engine does.</span></div>
+    </div>
+  </section>
+
+  <div class="callout next">
+    <span class="nx-pill">Next session</span>
+    <p>The lake is in place; now something has to read it. Session 5 draws Microsoft Fabric in one picture: one OneLake per tenant built on the same Data Lake Storage you met tonight, workspaces sitting in a capacity, lakehouses and warehouses on top, and the honest disagreement about where Synapse and Azure Databricks still fit.</p>
+  </div>
+
+  <footer class="pagefoot">
+    <span>Leader session 4 of 6 · learn-azure-with-phoebe · by Phoebe Fu &nbsp;·&nbsp; 📚 <a href="https://phoebefu6.github.io/learn-with-phoebe/">Learn with Phoebe ↗</a></span>
+    <span><a href="a3-who-can-do-what-and-where.html">← Prev: Who can do what, and where</a> &nbsp;·&nbsp; <a href="a5-fabric-in-one-picture.html">Next: Fabric in one picture →</a></span>
+  </footer>
+
+</main>
+
+<script src="../assets/app.js?v=3"></script>
+</body>
+</html>

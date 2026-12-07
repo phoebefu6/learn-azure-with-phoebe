@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- social:start -->
+<meta name="description" content="Builder session 1 of 8. Turn a storage account into a data lake with one switch, pick tiers and redundancy for it, and lay out hive-style Parquet folders against Azurite on a laptop, with the real output of every step.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Learn with Phoebe">
+<meta property="og:title" content="ADLS Gen2 layout and Parquet - learn azure with phoebe">
+<meta property="og:description" content="Builder session 1 of 8. A data lake on Azure is a storage account with the hierarchical namespace on. Build the folder layout on your laptop with Azurite and see exactly where the emulator stops.">
+<meta property="og:url" content="https://phoebefu6.github.io/learn-azure-with-phoebe/courses/b1-adls-gen2-layout-and-parquet.html">
+<meta property="og:image" content="https://phoebefu6.github.io/learn-azure-with-phoebe/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="ADLS Gen2 layout and Parquet - learn azure with phoebe">
+<meta name="twitter:description" content="Builder session 1 of 8. Hierarchical namespace, tiers, lifecycle, redundancy, and a hive-style Parquet lake on Azurite.">
+<meta name="twitter:image" content="https://phoebefu6.github.io/learn-azure-with-phoebe/assets/og-cover.png">
+<!-- social:end -->
+<title>Builder session 1 · ADLS Gen2 layout and Parquet - learn azure with phoebe</title>
+<link rel="stylesheet" href="../assets/style.css?v=6">
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="wrap">
+    <span class="crumb"><a href="../index.html">learn-azure-with-phoebe</a> / Builder session 1 of 8</span>
+    <button class="btn" id="toggle-all" type="button">Expand all</button>
+    <button class="btn primary" id="zoom-toggle" type="button">Projector zoom: off</button>
+  </div>
+</div>
+
+<header class="masthead">
+  <div class="wrap">
+    <div class="eyebrow">Learn Azure with Phoebe · Builder track · Session 1 of 8</div>
+    <h1>ADLS Gen2 layout and <span class="accent">Parquet</span></h1>
+    <p class="sub">On Azure a data lake is not a separate product you buy. It is an ordinary storage account with one switch turned on, and almost every later decision, who can read which folder, what a pipeline picks up, what a month of old files costs, rests on how that account and its folders were set up on day one. Tonight you learn the three choices that come with the account, tiers, lifecycle and redundancy, and then lay out a small lake of Parquet files on your laptop with Azurite, the local storage emulator, including the one step the emulator honestly cannot do.</p>
+    <div class="chip-row">
+      <span class="chip level">🟢 Foundations</span>
+      <span class="chip audience">Data engineers, analytics engineers, builders</span>
+      <span class="chip audience">Laptop + Azure free account</span>
+      <span class="chip time">45 min</span>
+    </div>
+    <div class="agenda">
+      <span class="a1" style="flex:1">0-3 · Welcome</span>
+      <span class="a2" style="flex:4">3-18 · Namespace, tiers, redundancy</span>
+      <span class="a3" style="flex:5">18-40 · Build-along: a hive-style lake on Azurite</span>
+      <span class="a4" style="flex:1">40-45 · Q&amp;A</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="section" id="intro">
+    <div class="section-kicker">
+      <span class="klabel">Part 0</span>
+      <h2>Where we start</h2>
+    </div>
+    <p class="lede">The builder track runs on three things: your laptop, an Azure free account, and later the Microsoft Fabric trial. Everything that can run locally does, and every output pasted on these pages came from a real run of the code above it, with the versions named. Anything that needs a subscription is shown in a box that says so, with the command you would type and a description of what comes back, never made-up numbers. The running case is Brackenmoor Clinics, a constructed network of outpatient clinics moving appointment, billing and lab-result data onto Azure. Its lake is the storage account <code>bmlakeprod</code>, with three containers: <code>raw</code>, <code>curated</code> and <code>phi</code>, the last one holding the sensitive patient data.</p>
+
+    <div class="legend">
+      <span class="pill">🎫 Clear all three quiz questions to stamp your passport</span>
+      <span class="pill">Live = presented in the 45 minutes</span>
+      <span class="pill">Self-study = the full depth, after class</span>
+      <span class="pill">★ Build-along = you make the artifact</span>
+    </div>
+
+    <div class="callout win">
+      <p><strong>★ What you walk out with tonight.</strong> A working builder environment that every later session reuses, an Azurite emulator running on your laptop, and a <code>raw</code> container laid out the way a Brackenmoor lake would be: <code>appointments/year=2026/month=11/day=01/part-0000.parquet</code> and six siblings, each between 7,372 and 7,933 bytes in the real run. You also see, with your own eyes, the directory rename that fails against Azurite, and know exactly why.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-1">
+    <div class="section-kicker">
+      <span class="klabel">Part 1 · covers storage accounts and the hierarchical namespace</span>
+      <h2>One switch turns a storage account into a lake</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">A storage account is the container for everything Azure Storage holds: blobs, queues, tables and file shares, behind one name and one set of endpoints. Turn on the hierarchical namespace when you create it and the same account grows a second endpoint, <code>dfs.core.windows.net</code>, where folders stop being a naming trick and become real directories. Microsoft's page for this, now titled simply "Azure Data Lake Storage", is blunt about it: Data Lake Storage "isn't a dedicated service or account type".</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 310" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The constructed storage account bmlakeprod drawn twice. On the left, hierarchical namespace off: container raw on the blob endpoint holds a flat list of names, appointments/year=2026/month=11/day=01/part-0000.parquet through day=07, where a folder is only a shared name prefix and renaming it means rewriting every blob name under it. On the right, hierarchical namespace on: the dfs endpoint shows containers raw, curated and phi, and a real directory tree raw, appointments, year=2026, month=11, day=01 to day=07. A highlighted note says renaming appointments is one atomic move.">
+        <defs>
+          <filter id="b1aSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="11" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b1aHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="b1aAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b1aH { font: 800 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b1aL { font: 600 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b1aS { font: 400 11px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+          .b1aA { font: 700 11px Inter, "Segoe UI", sans-serif; fill: #003E73; }
+          .b1aN { font: 400 12px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="b1aH" x="30" y="26">BMLAKEPROD, THE SAME PATHS WITH THE HIERARCHICAL NAMESPACE OFF AND ON</text>
+
+        <g filter="url(#b1aSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="30" y="44" width="400" height="230" rx="10" transform="rotate(-0.4 230 159)" fill="#FFFFFF"/>
+          <rect x="450" y="44" width="400" height="230" rx="10" transform="rotate(0.4 650 159)" fill="#EFF6FC"/>
+          <path d="M471 117 L471 129 L478 129"/>
+          <path d="M487 139 L487 151 L494 151"/>
+          <path d="M503 161 L503 173 L510 173"/>
+          <path d="M519 183 L519 195 L526 195"/>
+          <rect x="640" y="104" width="196" height="52" rx="8" transform="rotate(1.5 738 130)" fill="#FFB900"/>
+          <path d="M636 130 L586 131" marker-end="url(#b1aAr)"/>
+        </g>
+
+        <text class="b1aL" x="46" y="66">Namespace off: a flat list of blob names</text>
+        <text class="b1aS" x="46" y="84">blob.core.windows.net · container raw</text>
+        <text class="b1aS" x="46" y="110">appointments/year=2026/month=11/day=01/part-0000.parquet</text>
+        <text class="b1aS" x="46" y="128">appointments/year=2026/month=11/day=02/part-0000.parquet</text>
+        <text class="b1aS" x="46" y="146">... five more names, same prefix ...</text>
+        <text class="b1aS" x="46" y="164">appointments/year=2026/month=11/day=07/part-0000.parquet</text>
+        <text class="b1aL" x="46" y="200">a "folder" is only a shared name prefix</text>
+        <text class="b1aS" x="46" y="218">renaming it means rewriting each blob name under it</text>
+
+        <text class="b1aL" x="466" y="66">Namespace on: real directories</text>
+        <text class="b1aS" x="466" y="84">dfs.core.windows.net · containers raw, curated, phi</text>
+        <text class="b1aL" x="466" y="112">raw/</text>
+        <text class="b1aL" x="482" y="134">appointments/</text>
+        <text class="b1aS" x="498" y="156">year=2026/</text>
+        <text class="b1aS" x="514" y="178">month=11/</text>
+        <text class="b1aS" x="530" y="200">day=01/  day=02/  ...  day=07/</text>
+        <text class="b1aL" x="654" y="126">rename appointments/</text>
+        <text class="b1aL" x="654" y="144">is one atomic move</text>
+        <text class="b1aA" x="466" y="234">Data Lake Storage is this switch on a GPv2 account,</text>
+        <text class="b1aA" x="466" y="252">not a dedicated service or account type</text>
+
+        <text class="b1aN" x="30" y="296">Names are constructed for Brackenmoor; dfs endpoint and atomic rename: Azure Data Lake Storage introduction.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the yellow note is the whole difference: with the namespace on, a directory is a thing you can move in one step</figcaption>
+    </figure>
+
+    <details class="card" open>
+      <summary><span class="mode live">Live</span>A data lake is a storage account with one switch on<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Start with the account type. Storage account overview lists four, and the one for a lake is Standard general-purpose v2, which Microsoft marks "Recommended for most scenarios". The account type cannot be changed after creation, so pick it once. The name has to be 3 to 24 characters, lowercase letters and numbers only, and it becomes part of every URL: <code>bmlakeprod</code> answers at <code>bmlakeprod.blob.core.windows.net</code> and, with the namespace on, at <code>bmlakeprod.dfs.core.windows.net</code>.</p>
+        <p>The hierarchical namespace is what Microsoft means by Azure Data Lake Storage. Azure Data Lake Storage introduction says it "isn't a dedicated service or account type": it is a capability of the account, reached through the <code>dfs</code> endpoint and the ABFS driver that Spark and Fabric use, and it adds atomic directory rename and delete. That last point is the one a data engineer feels. A job that writes to <code>_tmp/</code> and renames the folder when it finishes is safe with real directories; on a flat namespace the same "rename" is a copy and a delete for every file under the prefix.</p>
+        <p>You will still see "ADLS Gen2" everywhere, in SDK package names, in Fabric shortcut menus, in job ads. It is the same thing. These pages use the old name in the title because that is what people search for.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>What Azurite does not do<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Azurite is Microsoft's local emulator for Azure Storage, and it replaced the older Azure Storage Emulator. It is the right tool for tonight, with one limit you should know before you start. Use Azurite says it "supports only the Blob, Queue, and Table storage services. It doesn't support Azure Files or Azure Data Lake Storage Gen2". So everything that goes through the blob endpoint works on your laptop, and anything that needs the <code>dfs</code> endpoint, real directories and atomic rename among them, does not. The build-along tries a directory rename anyway, so you see the failure rather than take it on trust.</p>
+        <p>By default Azurite listens on port 10000 for blobs, 10001 for queues and 10002 for tables, and the connection string shortcut <code>UseDevelopmentStorage=true</code> points the SDK at a built-in development account, <code>devstoreaccount1</code>, with the well-known key the old emulator used. That key is public on purpose; never reuse the pattern for anything real.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The folder rename that copied every file.</strong> A team stood up its first lake as a plain storage account with the namespace off, because the portal default looked fine. Months later a nightly job began writing to a staging folder and "renaming" it into place. On a flat namespace that rename was a copy and a delete per file, so the job grew slower with every file the folder held, and a reader that arrived mid-rename saw half a day. The story is a constructed composite; the fix it points to, switching the namespace on before the first file lands, costs nothing on day one.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-2">
+    <div class="section-kicker">
+      <span class="klabel">Part 2 · covers access tiers and lifecycle rules</span>
+      <h2>Tiers are a price ladder with a minimum stay</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">Every blob sits in an access tier. Lower tiers are cheaper to keep and dearer to read, and each step down comes with a minimum stay: leave early and you pay for the rest of it anyway. A lifecycle policy is how a lake moves data down the ladder without anyone remembering to, and like the folder layout, it only works if the paths were planned for it.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 294" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Four access tiers left to right: hot, the default for new general-purpose v2 accounts; cool with a 30-day minimum; cold with a 90-day minimum; archive, offline, with a 180-day minimum and rehydration of up to 15 hours. Below, a time axis in days since the blob was last modified for the constructed Brackenmoor rule on raw/appointments: hot from day 0, cool from day 30, archive from day 180. A note says archive is not supported on ZRS, GZRS or RA-GZRS accounts.">
+        <defs>
+          <filter id="b1bSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="23" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b1bHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="b1bAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b1bH { font: 800 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b1bL { font: 600 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b1bS { font: 400 11px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+          .b1bA { font: 700 11px Inter, "Segoe UI", sans-serif; fill: #003E73; }
+          .b1bN { font: 400 12px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="b1bH" x="30" y="26">FOUR TIERS: EACH STEP DOWN IS CHEAPER TO KEEP AND STARTS A MINIMUM STAY</text>
+
+        <g filter="url(#b1bSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="40" y="44" width="180" height="80" rx="8" transform="rotate(-1.2 130 84)" fill="#FFFFFF"/>
+          <rect x="240" y="44" width="180" height="80" rx="8" transform="rotate(0.8 330 84)" fill="#EFF6FC"/>
+          <rect x="440" y="44" width="180" height="80" rx="8" transform="rotate(-0.6 530 84)" fill="#EFF6FC"/>
+          <rect x="640" y="44" width="210" height="80" rx="8" transform="rotate(1.4 745 84)" fill="#FFB900"/>
+          <path d="M222 84 L236 84" marker-end="url(#b1bAr)"/>
+          <path d="M422 84 L436 84" marker-end="url(#b1bAr)"/>
+          <path d="M622 84 L636 84" marker-end="url(#b1bAr)"/>
+          <rect x="60" y="176" width="118" height="26" rx="4" transform="rotate(-0.4 119 189)" fill="#FFFFFF"/>
+          <rect x="182" y="176" width="596" height="26" rx="4" transform="rotate(0.2 480 189)" fill="#EFF6FC"/>
+          <rect x="782" y="176" width="68" height="26" rx="4" transform="rotate(-0.4 816 189)" fill="#E5FAFF"/>
+          <path d="M50 214 L862 214" marker-end="url(#b1bAr)"/>
+          <path d="M60 208 L60 220 M180 208 L180 220 M780 208 L780 220"/>
+        </g>
+
+        <text class="b1bL" x="54" y="68">Hot</text>
+        <text class="b1bS" x="54" y="88">default for new GPv2</text>
+        <text class="b1bS" x="54" y="106">for data read often</text>
+        <text class="b1bL" x="254" y="68">Cool</text>
+        <text class="b1bS" x="254" y="88">minimum stay 30 days</text>
+        <text class="b1bL" x="454" y="68">Cold</text>
+        <text class="b1bS" x="454" y="88">minimum stay 90 days</text>
+        <text class="b1bL" x="654" y="68">Archive, offline</text>
+        <text class="b1bL" x="654" y="88">minimum stay 180 days</text>
+        <text class="b1bL" x="654" y="106">rehydrate up to 15 hours</text>
+
+        <text class="b1bH" x="30" y="162">THE CONSTRUCTED RULE ON raw/appointments/: COOL AFTER 30 DAYS, ARCHIVE AFTER 180</text>
+        <text class="b1bS" x="68" y="193">hot</text>
+        <text class="b1bS" x="192" y="193">cool from day 30, read for monthly reporting</text>
+        <text class="b1bS" x="790" y="193">archive</text>
+        <text class="b1bA" x="60" y="236" text-anchor="middle">day 0</text>
+        <text class="b1bA" x="180" y="236" text-anchor="middle">day 30</text>
+        <text class="b1bA" x="320" y="236">days since the blob was last modified</text>
+        <text class="b1bA" x="780" y="236" text-anchor="middle">day 180</text>
+
+        <text class="b1bS" x="30" y="262">Moving or deleting a blob before its tier's minimum stay bills an early deletion charge, prorated.</text>
+        <text class="b1bN" x="30" y="284">Archive is not supported on ZRS, GZRS or RA-GZRS accounts (Access tiers overview, read 7 December 2026).</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the yellow box is where a read stops being instant: an archived blob has to be rehydrated first</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Tiers are a minimum stay<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Access tiers overview lists hot, cool, cold and archive, and the default for a new general-purpose v2 account is hot. Cool has a 30-day minimum, cold 90 days and archive 180 days. Move or delete a blob before its minimum and Azure bills an early deletion charge, prorated for the days left. Archive is different in kind, not just in price: an archived blob is "offline", and reading it means rehydrating it to an online tier first, which can take up to 15 hours.</p>
+        <p>For a data team that maps onto the zones of the lake. Today's <code>raw</code> drops and everything a report reads daily stay hot. Last quarter's raw files, read once a month for reconciliation, can sit in cool. Raw files kept only because someone might ask go colder. One catch connects to Part 3: archive is not supported on ZRS, GZRS or RA-GZRS accounts, and ZRS is the redundancy Microsoft recommends for a lake. The same page also lists a new Smart tier and a Turbo tier in preview; these pages do not cover them yet.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>A lifecycle policy, read line by line<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>A policy is one JSON document per account with a list of <code>rules</code>, up to 100. Each rule has a <code>name</code>, <code>enabled</code>, <code>type</code> set to <code>Lifecycle</code>, and a <code>definition</code> made of <code>filters</code> (which blobs) and <code>actions</code> (what happens to them, and after how many days). Filters take <code>blobTypes</code> and up to ten <code>prefixMatch</code> strings, and every prefix must start with the container name: <code>raw/appointments/</code>, never <code>appointments/</code>. Actions include <code>tierToCool</code>, <code>tierToCold</code>, <code>tierToArchive</code> and <code>delete</code>, each with a condition such as <code>daysAfterModificationGreaterThan</code>. Changes take "up to 24 hours" to go into effect, so a policy saved at 5pm is not proof of anything by 6pm.</p>
+        <div class="prompt-box good"><span class="label">★ Shown, needs an Azure subscription · policy.json for Brackenmoor's raw appointments</span>{
+  "rules": [
+    {
+      "name": "raw-appointments-cool-then-archive",
+      "enabled": true,
+      "type": "Lifecycle",
+      "definition": {
+        "filters": {
+          "blobTypes": ["blockBlob"],
+          "prefixMatch": ["raw/appointments/"]
+        },
+        "actions": {
+          "baseBlob": {
+            "tierToCool": { "daysAfterModificationGreaterThan": 30 },
+            "tierToArchive": { "daysAfterModificationGreaterThan": 180 }
+          }
+        }
+      }
+    }
+  ]
+}
+
+az storage account management-policy create --account-name bmlakeprod --resource-group rg-lake --policy @policy.json</div>
+        <p>Read it against Part 3 before you apply it. The build-along creates <code>bmlakeprod</code> as ZRS, and archive is not supported there, so on that account swap <code>tierToArchive</code> for <code>tierToCold</code>, or keep the long-term copy in a separate account whose redundancy allows archive. Field names follow Lifecycle management policy structure, Microsoft Learn, read 7 December 2026; check the casing against that page before you apply a policy at work.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The archive tier that took a day to read.</strong> A finance team set every raw file to archive after a few months to keep the storage line small. Then an auditor asked on a Friday for the raw appointment files behind one quarter's numbers. Each blob had to be rehydrated before anyone could open it, Microsoft's own figure is up to 15 hours, and moving them back early added early deletion charges on top. The audit answer arrived on Monday. The story is a constructed composite; the lesson is to tier by how often the data is actually read, and to keep anything an audit may want in an online tier.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-3">
+    <div class="section-kicker">
+      <span class="klabel">Part 3 · covers redundancy</span>
+      <h2>Where the copies of your lake live</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">Azure Storage always keeps more than one copy of your data. Redundancy is the choice of where those copies sit: inside one datacenter, across the availability zones of one region, or in a second region as well. It is set per storage account, so for a lake it is one decision covering every container, including the one with the patient data.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 308" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Four redundancy options as rows. LRS keeps the data in one datacenter, drawn in zone 1 only, with no secondary copy. ZRS, highlighted as the Data Lake pick, keeps it across three zones of the primary region. GRS and RA-GRS keep LRS in the primary and add a copy in a secondary region; GZRS and RA-GZRS keep ZRS in the primary and add a secondary copy. The RA variants add read access to the secondary. A note says no copy counts are drawn because the current redundancy page does not state them.">
+        <defs>
+          <filter id="b1cSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="31" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b1cHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="b1cAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b1cH { font: 800 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b1cL { font: 600 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b1cS { font: 400 11px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+          .b1cA { font: 700 11px Inter, "Segoe UI", sans-serif; fill: #003E73; }
+          .b1cN { font: 400 12px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="b1cH" x="30" y="22">WHERE THE DATA OF BMLAKEPROD LIVES UNDER EACH REDUNDANCY OPTION</text>
+        <text class="b1cA" x="40" y="46">option</text>
+        <text class="b1cA" x="248" y="46" text-anchor="middle">zone 1</text>
+        <text class="b1cA" x="354" y="46" text-anchor="middle">zone 2</text>
+        <text class="b1cA" x="460" y="46" text-anchor="middle">zone 3</text>
+        <text class="b1cA" x="725" y="46" text-anchor="middle">secondary region</text>
+
+        <g filter="url(#b1cSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="190" y="54" width="330" height="224" rx="10" transform="rotate(0.3 355 166)" fill="#EFF6FC"/>
+          <rect x="600" y="54" width="250" height="224" rx="10" transform="rotate(-0.3 725 166)" fill="#FFFFFF"/>
+          <rect x="32" y="114" width="148" height="48" rx="8" transform="rotate(-1 106 138)" fill="#FFB900"/>
+          <rect x="200" y="62" width="96" height="40" rx="6" transform="rotate(-1 248 82)" fill="url(#b1cHc)"/>
+          <rect x="306" y="62" width="96" height="40" rx="6" transform="rotate(0.8 354 82)" fill="#FFFFFF"/>
+          <rect x="412" y="62" width="96" height="40" rx="6" transform="rotate(-0.6 460 82)" fill="#FFFFFF"/>
+          <rect x="200" y="118" width="96" height="40" rx="6" transform="rotate(1 248 138)" fill="url(#b1cHc)"/>
+          <rect x="306" y="118" width="96" height="40" rx="6" transform="rotate(-0.8 354 138)" fill="url(#b1cHc)"/>
+          <rect x="412" y="118" width="96" height="40" rx="6" transform="rotate(0.6 460 138)" fill="url(#b1cHc)"/>
+          <rect x="200" y="174" width="96" height="40" rx="6" transform="rotate(-0.8 248 194)" fill="url(#b1cHc)"/>
+          <rect x="306" y="174" width="96" height="40" rx="6" transform="rotate(1 354 194)" fill="#FFFFFF"/>
+          <rect x="412" y="174" width="96" height="40" rx="6" transform="rotate(-1 460 194)" fill="#FFFFFF"/>
+          <rect x="200" y="230" width="96" height="40" rx="6" transform="rotate(0.8 248 250)" fill="url(#b1cHc)"/>
+          <rect x="306" y="230" width="96" height="40" rx="6" transform="rotate(-0.6 354 250)" fill="url(#b1cHc)"/>
+          <rect x="412" y="230" width="96" height="40" rx="6" transform="rotate(1 460 250)" fill="url(#b1cHc)"/>
+          <rect x="612" y="174" width="56" height="40" rx="6" transform="rotate(-1.5 640 194)" fill="url(#b1cHc)"/>
+          <rect x="612" y="230" width="56" height="40" rx="6" transform="rotate(1.2 640 250)" fill="url(#b1cHc)"/>
+          <path d="M512 194 L606 194" marker-end="url(#b1cAr)"/>
+          <path d="M512 250 L606 250" marker-end="url(#b1cAr)"/>
+        </g>
+
+        <text class="b1cL" x="40" y="80">LRS</text>
+        <text class="b1cS" x="40" y="96">one datacenter</text>
+        <text class="b1cL" x="44" y="134">ZRS</text>
+        <text class="b1cL" x="44" y="152">the Data Lake pick</text>
+        <text class="b1cL" x="40" y="192">GRS, RA-GRS</text>
+        <text class="b1cS" x="40" y="208">LRS, plus a secondary</text>
+        <text class="b1cL" x="40" y="248">GZRS, RA-GZRS</text>
+        <text class="b1cS" x="40" y="264">ZRS, plus a secondary</text>
+
+        <text class="b1cS" x="680" y="86">no secondary copy</text>
+        <text class="b1cS" x="680" y="142">no secondary copy</text>
+        <text class="b1cS" x="680" y="190">LRS in the secondary</text>
+        <text class="b1cS" x="680" y="206">RA- adds read access</text>
+        <text class="b1cS" x="680" y="246">LRS in the secondary</text>
+        <text class="b1cS" x="680" y="262">RA- adds read access</text>
+
+        <text class="b1cN" x="30" y="300">Regions typically have three zones; copy counts are not on the current redundancy page, so none are drawn.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - hatched cells hold the data; the yellow row is Microsoft's recommendation for Data Lake workloads</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Pick ZRS for a lake, and why GRS is a separate decision<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Azure Storage redundancy describes LRS as replication within a single datacenter, and ZRS as replication across "three or more Azure availability zones" in the primary region, so the data does not depend on any one zone. For Data Lake workloads the page recommends ZRS, and that is the default these pages use for <code>bmlakeprod</code>.</p>
+        <p>GRS and GZRS answer a different question: what if the whole region is lost. They add an asynchronous copy in a secondary region, stored there as LRS; GRS pairs it with LRS in the primary, GZRS with ZRS. The RA- variants, RA-GRS and RA-GZRS, also let you read from the secondary while the primary is up. That is a business decision with its own cost, not a default: it puts a copy of the data in a second region, and it does not help a lake that also wants archive, because archive is not supported on GZRS or RA-GZRS. Many regions are not paired at all and rely on availability zones instead, so check what "secondary" means for the region you picked. Note what is not on the page: the current redundancy page does not state copy counts, so these pages do not quote any.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Patient data and where copies go<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Brackenmoor's <code>phi</code> container holds sensitive patient data, and redundancy is set for the whole account, not per container. Choosing GRS or GZRS for <code>bmlakeprod</code> therefore places a copy of that data in a second region. Whether that region is acceptable is a decision for the data owner and whoever advises them on residency, made before the account is created, not something a builder settles by picking a SKU. These pages make no compliance claim for any option; they only make sure you know the question exists. If the answer is "one region only", ZRS gives zone-level resilience without leaving it.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The disaster-recovery tick box nobody owned.</strong> An engineer creates the lake with geo-redundancy because "more copies" sounds safer, and nobody asks where the secondary is. A year later a data-protection review asks for every location the patient records sit in, and the answer includes a region nobody on the team had chosen on purpose. The story is a constructed composite; the habit it teaches is to write the redundancy choice, and the reason, next to the account name in the platform's decision log.</p>
+    </div>
+  </section>
+
+  <section class="section" id="demo-1">
+    <div class="section-kicker">
+      <span class="klabel">Build-along</span>
+      <h2>A hive-style lake on Azurite</h2>
+      <span class="tag demo">★ 22 min · everyone builds</span>
+    </div>
+    <p class="lede">Six steps: build the environment every builder session uses, start Azurite, then run one Python file in three parts. The script creates Brackenmoor's three containers, generates 3,000 constructed appointments with a fixed seed, writes one snappy-compressed Parquet file per day under <code>year=/month=/day=</code> folders, lists them, reads one day back, and finally tries a directory rename through the Data Lake client. The output at the end is pasted from a real run of exactly this code. Parquet stores each column apart and compressed, which is why the format is the default for a lake; Delta tables on top of it are session 5, and learn-databricks covers Delta in depth (<a href="https://phoebefu6.github.io/learn-databricks-with-phoebe/">learn-databricks ↗</a>).</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The real run drawn left to right. 3,000 constructed rows with 6 columns go through pyarrow with snappy compression into container raw on Azurite, under appointments/year=2026/month=11/, as seven files: day=01 7,441 bytes, day=02 7,511, day=03 7,372, day=04 7,600, day=05 7,933, day=06 7,464, day=07 7,624, all tier Hot, seven prefixes. Day 03 is highlighted and read back with 415 rows, 207 attended. The final directory rename through the dfs client failed with HttpResponseError.">
+        <defs>
+          <filter id="b1dSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="43" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b1dHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="b1dAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b1dH { font: 800 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b1dL { font: 600 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b1dS { font: 400 11px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+          .b1dB { font: 800 11px Inter, "Segoe UI", sans-serif; fill: #7A4F00; }
+          .b1dW { font: 800 12px Inter, "Segoe UI", sans-serif; fill: #FFFFFF; }
+          .b1dA { font: 700 11px Inter, "Segoe UI", sans-serif; fill: #003E73; }
+          .b1dN { font: 400 12px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="b1dH" x="30" y="26">WHAT b1_lake.py WROTE INTO raw ON AZURITE (REAL RUN)</text>
+        <text class="b1dA" x="380" y="62">raw/appointments/year=2026/month=11/</text>
+
+        <g filter="url(#b1dSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="30" y="60" width="150" height="70" rx="8" transform="rotate(-1 105 95)" fill="url(#b1dHc)"/>
+          <rect x="210" y="70" width="110" height="50" rx="8" transform="rotate(0.8 265 95)" fill="#003E73" stroke="#003E73"/>
+          <path d="M184 95 L204 95" marker-end="url(#b1dAr)"/>
+          <path d="M324 95 L372 95" marker-end="url(#b1dAr)"/>
+          <rect x="380" y="72" width="470" height="22" rx="4" transform="rotate(-0.3 615 83)" fill="#FFFFFF"/>
+          <rect x="380" y="98" width="470" height="22" rx="4" transform="rotate(0.3 615 109)" fill="#FFFFFF"/>
+          <rect x="380" y="124" width="470" height="22" rx="4" transform="rotate(-0.4 615 135)" fill="#FFB900"/>
+          <rect x="380" y="150" width="470" height="22" rx="4" transform="rotate(0.2 615 161)" fill="#FFFFFF"/>
+          <rect x="380" y="176" width="470" height="22" rx="4" transform="rotate(-0.2 615 187)" fill="#FFFFFF"/>
+          <rect x="380" y="202" width="470" height="22" rx="4" transform="rotate(0.4 615 213)" fill="#FFFFFF"/>
+          <rect x="380" y="228" width="470" height="22" rx="4" transform="rotate(-0.3 615 239)" fill="#FFFFFF"/>
+          <rect x="30" y="196" width="310" height="54" rx="8" transform="rotate(0.6 185 223)" fill="#E5FAFF"/>
+        </g>
+
+        <text class="b1dL" x="30" y="150">3,000 rows, 6 columns</text>
+        <text class="b1dS" x="30" y="166">constructed, seed 1207</text>
+        <text class="b1dW" x="228" y="92">pyarrow</text>
+        <text class="b1dW" x="228" y="110">snappy</text>
+
+        <text class="b1dS" x="392" y="87">day=01/part-0000.parquet</text>
+        <text class="b1dL" x="838" y="87" text-anchor="end">7,441 bytes</text>
+        <text class="b1dS" x="392" y="113">day=02/part-0000.parquet</text>
+        <text class="b1dL" x="838" y="113" text-anchor="end">7,511 bytes</text>
+        <text class="b1dL" x="392" y="139">day=03/part-0000.parquet</text>
+        <text class="b1dL" x="838" y="139" text-anchor="end">7,372 bytes</text>
+        <text class="b1dS" x="392" y="165">day=04/part-0000.parquet</text>
+        <text class="b1dL" x="838" y="165" text-anchor="end">7,600 bytes</text>
+        <text class="b1dS" x="392" y="191">day=05/part-0000.parquet</text>
+        <text class="b1dL" x="838" y="191" text-anchor="end">7,933 bytes</text>
+        <text class="b1dS" x="392" y="217">day=06/part-0000.parquet</text>
+        <text class="b1dL" x="838" y="217" text-anchor="end">7,464 bytes</text>
+        <text class="b1dS" x="392" y="243">day=07/part-0000.parquet</text>
+        <text class="b1dL" x="838" y="243" text-anchor="end">7,624 bytes</text>
+
+        <text class="b1dL" x="44" y="218">dfs rename: HttpResponseError</text>
+        <text class="b1dS" x="44" y="236">Azurite does not emulate ADLS Gen2</text>
+
+        <text class="b1dS" x="30" y="272">7 prefixes under month=11/, all tier=Hot</text>
+        <text class="b1dB" x="380" y="272">day=03 read back: 415 rows, 207 attended</text>
+
+        <text class="b1dN" x="30" y="292">Byte counts are this run's, with pyarrow 26.0.1; another version may encode slightly differently.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - <code>raw</code> on Azurite stands in for the <code>raw</code> container of <code>bmlakeprod</code>; the paths are exactly what you would upload</figcaption>
+    </figure>
+
+    <div class="steps">
+      <div class="step">
+        <p><strong>Build the environment every builder session reuses.</strong> Python 3.11 in a virtual environment, with every package the track needs pinned to the version these pages were verified on, plus Azurite from npm, which needs Node.js. Later sessions point back to this step instead of repeating it, so do it in the folder you will keep for all eight.</p>
+        <div class="prompt-box good"><span class="label">★ Step 1 · setup for builder sessions 1 to 8 (verified 7 December 2026, Python 3.11)</span>python -m venv .venv &amp;&amp; . .venv/bin/activate
+pip install azure-storage-blob==12.31.1 azure-storage-file-datalake==12.26.1 pyarrow==26.0.1 azure-identity==1.27.1 duckdb==2.0.1 deltalake==1.7.0 azure-functions==1.26.0 pandas==3.1.2
+npm install -g azurite@3.38.0</div>
+      </div>
+      <div class="step">
+        <p><strong>Start Azurite in a second terminal and leave it running.</strong> By default it takes ports 10000, 10001 and 10002. On the build machine port 10000 was already taken, so the run below used 10010 to 10012, and the script reads the blob port from <code>AZURITE_BLOB_PORT</code>, falling back to 10000. If 10000 is free on your laptop, drop the three port flags and skip the <code>export</code>.</p>
+        <div class="prompt-box good"><span class="label">★ Step 2 · start the emulator (terminal 2), then set the port (terminal 1)</span># terminal 2
+azurite --silent --location ./azurite-data --skipApiVersionCheck --blobPort 10010 --queuePort 10011 --tablePort 10012
+
+# terminal 1, the one that runs Python
+export AZURITE_BLOB_PORT=10010</div>
+      </div>
+      <div class="step">
+        <p><strong>Connect and create Brackenmoor's three containers.</strong> Save steps 3 to 5 as one file, <code>b1_lake.py</code>. The connection string shortcut finds Azurite's development account; the script then rebuilds the client on your port. Containers are dropped and recreated, so the script can be run again cleanly.</p>
+        <div class="prompt-box good"><span class="label">★ Step 3 · b1_lake.py, part 1 of 3</span># Builder session 1: lay out bmlakeprod the way ADLS Gen2 paths look, against Azurite on a laptop.
+# Needs: npm install -g azurite@3.38.0, then in another terminal:
+#        azurite --silent --location ./azurite-data --skipApiVersionCheck --blobPort 10010 --queuePort 10011 --tablePort 10012
+#        (then AZURITE_BLOB_PORT=10010; drop the port flags if 10000 is free)
+#        pip install azure-storage-blob==12.31.1 pyarrow==26.0.1
+# Data: 3,000 CONSTRUCTED Brackenmoor appointments, generated here with a fixed seed.
+import io, os, random, datetime as dt
+import pyarrow as pa, pyarrow.parquet as pq
+from azure.storage.blob import BlobServiceClient
+
+# Azurite's well-known dev account; set AZURITE_BLOB_PORT if 10000 is taken (azurite --blobPort 10010)
+dev = BlobServiceClient.from_connection_string("UseDevelopmentStorage=true")
+port = os.environ.get("AZURITE_BLOB_PORT", "10000")
+url = f"http://127.0.0.1:{port}/devstoreaccount1"
+svc = BlobServiceClient(account_url=url, credential=dev.credential)
+for name in ["raw", "curated", "phi"]:
+    c = svc.get_container_client(name)
+    if c.exists():
+        c.delete_container()
+    svc.create_container(name)
+print("containers:", [c.name for c in svc.list_containers()])</div>
+      </div>
+      <div class="step">
+        <p><strong>Generate the appointments and write one Parquet file per day.</strong> The 3,000 rows are constructed from seed 1207, spread over 1 to 7 November 2026. Each day's slice is written to memory as Parquet and uploaded under a hive-style name, <code>key=value</code> per level, the layout Spark, Fabric and DuckDB all read as partition columns.</p>
+        <div class="prompt-box good"><span class="label">★ Step 4 · b1_lake.py, part 2 of 3</span># 1. constructed appointments for 1-7 November 2026
+rng = random.Random(1207)
+clinics = ["north", "harbour", "moorside", "riverside", "station"]
+rows = []
+for i in range(3000):
+    day = dt.date(2026, 11, 1) + dt.timedelta(days=rng.randrange(7))
+    rows.append({"appointment_id": 100000 + i, "clinic_id": rng.choice(clinics), "patient_ref": f"P{rng.randrange(40000):05d}",
+                 "day": day.isoformat(), "slot_minutes": rng.choice([10, 15, 20, 30]), "status": rng.choice(["booked", "attended", "attended", "attended", "no_show", "cancelled"])})
+t = pa.Table.from_pylist(rows)
+print("rows", t.num_rows, "columns", t.num_columns)
+
+# 2. one Parquet file per day under hive-style folders: year=/month=/day=
+raw = svc.get_container_client("raw")
+for d in sorted(set(r["day"] for r in rows)):
+    part = t.filter(pa.compute.equal(t["day"], d))
+    buf = io.BytesIO()
+    pq.write_table(part, buf, compression="snappy")
+    y, m, dd = d.split("-")
+    path = f"appointments/year={y}/month={m}/day={dd}/part-0000.parquet"
+    raw.upload_blob(path, buf.getvalue(), overwrite=True)</div>
+      </div>
+      <div class="step">
+        <p><strong>List the names, read one day back, then try the directory rename.</strong> On the blob endpoint "folders" are name prefixes, so <code>walk_blobs</code> with a <code>/</code> delimiter counts them. The last block uses the Data Lake client, the one that talks to the <code>dfs</code> endpoint, against Azurite. Expect it to fail: Microsoft's Azurite page says it "doesn't support" Azure Data Lake Storage Gen2, and this is what that sentence looks like in practice.</p>
+        <div class="prompt-box good"><span class="label">★ Step 5 · b1_lake.py, part 3 of 3</span># 3. "folders" in a flat namespace are just name prefixes
+for b in raw.list_blobs(name_starts_with="appointments/year=2026/month=11/day=0"):
+    print(f"{b.name:58s} {b.size:&gt;7,d} bytes  tier={b.blob_tier}")
+print("prefixes under appointments/year=2026/month=11/:",
+      sum(1 for _ in raw.walk_blobs(name_starts_with="appointments/year=2026/month=11/", delimiter="/")))
+
+# 4. read one day back
+data = raw.download_blob("appointments/year=2026/month=11/day=03/part-0000.parquet").readall()
+back = pq.read_table(io.BytesIO(data))
+print("day 3 rows", back.num_rows, "attended", sum(1 for s in back["status"].to_pylist() if s == "attended"))
+
+# 5. the Data Lake (dfs) endpoint is what Azurite does not emulate
+try:
+    from azure.storage.filedatalake import DataLakeServiceClient
+    dl = DataLakeServiceClient(account_url=url, credential={"account_name": "devstoreaccount1", "account_key": dev.credential.account_key})
+    dl.get_file_system_client("raw").get_directory_client("appointments").rename_directory("raw/appointments-renamed")
+    print("rename worked")
+except Exception as e:
+    print("directory rename against Azurite failed:", type(e).__name__)</div>
+      </div>
+      <div class="step">
+        <p><strong>Run it and compare with this real output.</strong> The first line is not from the script: it is a warning the Azure SDK logs from its response handling (<code>ContentDecodePolicy</code> lives in azure-core), and the run carries on normally after it. The containers come back in name order. Byte counts match exactly with pyarrow 26.0.1; another version may encode slightly differently. The last line is the expected failure from step 5.</p>
+        <div class="prompt-box good"><span class="label">★ Step 6 · python b1_lake.py (real output)</span>Unexpected return type &lt;class 'NoneType'&gt; from ContentDecodePolicy.deserialize_from_http_generics.
+containers: ['curated', 'phi', 'raw']
+rows 3000 columns 6
+appointments/year=2026/month=11/day=01/part-0000.parquet     7,441 bytes  tier=Hot
+appointments/year=2026/month=11/day=02/part-0000.parquet     7,511 bytes  tier=Hot
+appointments/year=2026/month=11/day=03/part-0000.parquet     7,372 bytes  tier=Hot
+appointments/year=2026/month=11/day=04/part-0000.parquet     7,600 bytes  tier=Hot
+appointments/year=2026/month=11/day=05/part-0000.parquet     7,933 bytes  tier=Hot
+appointments/year=2026/month=11/day=06/part-0000.parquet     7,464 bytes  tier=Hot
+appointments/year=2026/month=11/day=07/part-0000.parquet     7,624 bytes  tier=Hot
+prefixes under appointments/year=2026/month=11/: 7
+day 3 rows 415 attended 207
+directory rename against Azurite failed: HttpResponseError</div>
+      </div>
+    </div>
+
+    <div class="callout tip">
+      <p><strong>On a real subscription (optional).</strong> Shown, needs an Azure subscription: with the free account you can create the real <code>bmlakeprod</code> with the namespace on and ZRS, which is the one step Azurite cannot give you. Storage account names are global, so <code>bmlakeprod</code> will be taken; add your initials and keep it to 3 to 24 lowercase letters and numbers. When you are done, delete the resource group and everything in it goes with it. How to manage the account as code is learn-terraform's ground (<a href="https://phoebefu6.github.io/learn-terraform-with-phoebe/">learn-terraform ↗</a>).</p>
+    </div>
+    <div class="prompt-box good"><span class="label">★ Shown, needs an Azure subscription · create the account with the namespace on</span>az group create --name rg-lake --location eastus
+az storage account create --name bmlakeprod --resource-group rg-lake --location eastus --sku Standard_ZRS --kind StorageV2 --hns true
+
+# when you are finished
+az group delete --name rg-lake</div>
+    <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · the shape of the reply</span>A JSON document describing the new account. Look for: "kind" set to StorageV2, "isHnsEnabled" set to true, a "sku" block naming Standard_ZRS, the location you asked for, and a "primaryEndpoints" block that lists both a blob URL and a dfs URL for your account name. Ids, timestamps and endpoints carry your own subscription and name.</div>
+
+    <div class="prompt-box bad"><span class="label">✗ The layout that makes every later question open every file</span>raw/appointments_export.parquet
+raw/appointments_export (1).parquet
+raw/upload-2026-11-01-0931.json   (one file a minute, forever)</div>
+  </section>
+
+  <section class="section" id="exercise">
+    <div class="section-kicker">
+      <span class="klabel">Homework</span>
+      <h2>Before session 2</h2>
+      <span class="tag exercise">30 min</span>
+    </div>
+    <ol>
+      <li><strong>Add a clinic level.</strong> Change the path in step 4 to <code>appointments/year=.../month=.../day=.../clinic=.../part-0000.parquet</code>, splitting each day by <code>clinic_id</code>. Rerun, then count the prefixes under one day with <code>walk_blobs</code>. What does a question about one clinic on one day now have to open?</li>
+      <li><strong>Write the lifecycle policy for <code>curated</code>.</strong> Decide which prefixes go to cool, which to cold, and whether anything is deleted. Remember that <code>bmlakeprod</code> is ZRS, so archive is off the table, and that every <code>prefixMatch</code> starts with the container name.</li>
+      <li><strong>Write down the redundancy decision.</strong> One paragraph for Brackenmoor: LRS, ZRS, GRS or GZRS for <code>bmlakeprod</code>, who has to agree because of the <code>phi</code> container, and what you would ask them.</li>
+      <li><strong>Get the Azure free account ready.</strong> Sign up, sign in to the portal, and open the storage account create page without creating anything. Find the hierarchical namespace switch and the redundancy list. Session 2 needs the account for its shown steps.</li>
+    </ol>
+  </section>
+
+  <section class="section" id="quiz">
+    <div class="section-kicker">
+      <span class="klabel">Check yourself</span>
+      <h2>Three questions</h2>
+    </div>
+    <p>Clear all three and builder session 1 gets stamped in your passport.</p>
+
+    <div class="quiz-q" data-answer="1">
+      <p class="qtext">1 · What turns an Azure storage account into a data lake?</p>
+      <button class="qopt" type="button">A · Buying the separate Azure Data Lake Storage service</button>
+      <button class="qopt" type="button">B · Turning on the hierarchical namespace on a general-purpose v2 account, which adds the dfs endpoint, real directories and atomic directory rename</button>
+      <button class="qopt" type="button">C · Choosing the archive tier</button>
+      <button class="qopt" type="button">D · Naming the containers raw, curated and phi</button>
+      <p class="qwhy">Microsoft says Data Lake Storage "isn't a dedicated service or account type": it is a capability of a storage account, switched on with the hierarchical namespace.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="3">
+      <p class="qtext">2 · A lifecycle rule moves last month's raw files to cool. How long must a blob stay in cool before it can move on or be deleted without an early deletion charge?</p>
+      <button class="qopt" type="button">A · No minimum, tiers only change the price</button>
+      <button class="qopt" type="button">B · 180 days</button>
+      <button class="qopt" type="button">C · 90 days</button>
+      <button class="qopt" type="button">D · 30 days; leave earlier and the rest is billed, prorated</button>
+      <p class="qwhy">Cool has a 30-day minimum, cold 90 and archive 180. Archive also goes offline, and rehydrating a blob can take up to 15 hours.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="0">
+      <p class="qtext">3 · In the build-along, the directory rename through the Data Lake client failed. Why?</p>
+      <button class="qopt" type="button">A · Azurite supports only Blob, Queue and Table and does not emulate Azure Data Lake Storage Gen2, so the dfs call has nothing behind it</button>
+      <button class="qopt" type="button">B · Directory rename is not possible on Azure at all</button>
+      <button class="qopt" type="button">C · The Parquet files were too small</button>
+      <button class="qopt" type="button">D · Port 10010 blocks renames</button>
+      <p class="qwhy">The same rename works on a real account with the hierarchical namespace on, where it is one atomic operation. The emulator is a blob emulator; the failure is the documented limit, not a bug in your code.</p>
+    </div>
+
+    <p class="quiz-score"></p>
+  </section>
+
+  <section class="section" id="official">
+    <div class="section-kicker">
+      <span class="klabel">Sources covered</span>
+      <h2>What this session teaches, and where it came from</h2>
+    </div>
+    <div class="covered">
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Account types, GPv2 recommended, naming rules, blob and dfs endpoints</span><span class="note">Storage account overview, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Data Lake Storage as a capability: hierarchical namespace, atomic directory rename</span><span class="note">Azure Data Lake Storage introduction, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Hot, cool, cold and archive, minimum stays, rehydration, archive and ZRS</span><span class="note">Access tiers overview, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Lifecycle policy shape, 100 rules, prefixMatch, 24-hour delay</span><span class="note">Lifecycle management overview and policy structure, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">LRS, ZRS, GRS, GZRS and the RA- variants; ZRS for Data Lake</span><span class="note">Azure Storage redundancy, Microsoft Learn, read 7 December 2026; copy counts deliberately not quoted</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Azurite services, default ports, development account</span><span class="note">Use Azurite, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">The build-along output</span><span class="note">Real run, Python 3.11.11, Azurite 3.38.0, azure-storage-blob 12.31.1, azure-storage-file-datalake 12.26.1, pyarrow 26.0.1, blob port 10010</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">az CLI account creation and lifecycle policy apply</span><span class="note">Shown, needs an Azure subscription; not run here</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">Brackenmoor Clinics, its appointments and the three stories</span><span class="note">Constructed</span></div>
+    </div>
+    <p class="mono" style="margin-top:14px">Every fact on this page, and its verification tier, is recorded in the course's source map.</p>
+  </section>
+
+  <section class="cheat" id="cheatsheet">
+    <h3>Builder session 1 cheat sheet <span>· pin this</span></h3>
+    <div class="grid-2">
+      <div class="cheat-item"><b>Data lake</b><span>A GPv2 storage account with the hierarchical namespace on. Not a separate service.</span></div>
+      <div class="cheat-item"><b>Endpoints</b><span><code>blob.core.windows.net</code> for blobs, <code>dfs.core.windows.net</code> for real directories and atomic rename.</span></div>
+      <div class="cheat-item"><b>Tiers</b><span>Hot by default. Cool 30 days, cold 90, archive 180 and offline, up to 15 hours to rehydrate.</span></div>
+      <div class="cheat-item"><b>Lifecycle</b><span>Rules of filters plus actions, up to 100. <code>prefixMatch</code> starts with the container. Up to 24 hours to apply.</span></div>
+      <div class="cheat-item"><b>Redundancy</b><span>ZRS for a lake. GRS or GZRS adds a second region, and archive is off on ZRS, GZRS, RA-GZRS.</span></div>
+      <div class="cheat-item"><b>Azurite</b><span>Blob, Queue, Table only; ports 10000-10002. No Data Lake Storage Gen2, so no dfs rename.</span></div>
+    </div>
+  </section>
+
+  <div class="callout next">
+    <span class="nx-pill">Next session</span>
+    <p>Who may read <code>raw</code>, and who only thinks they can. Builder session 2 evaluates Azure role assignments the way Azure does, step by step, including the surprise that an Owner of the whole subscription cannot read a single blob in <code>bmlakeprod</code> through Entra ID without a data role.</p>
+  </div>
+
+  <footer class="pagefoot">
+    <span>Builder session 1 of 8 · learn-azure-with-phoebe · by Phoebe Fu &nbsp;·&nbsp; 📚 <a href="https://phoebefu6.github.io/learn-with-phoebe/">Learn with Phoebe ↗</a></span>
+    <span><a href="../index.html">← Course home</a> &nbsp;·&nbsp; <a href="b2-rbac-as-azure-evaluates-it.html">Next: RBAC as Azure evaluates it →</a></span>
+  </footer>
+
+</main>
+
+<script src="../assets/app.js?v=3"></script>
+</body>
+</html>

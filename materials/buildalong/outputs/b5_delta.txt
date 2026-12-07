@@ -1,0 +1,7 @@
+version 2 rows now 570
+  v0 WRITE
+  v1 WRITE
+  v2 DELETE
+rows at version 1: 780
+log files: ['00000000000000000000.json', '00000000000000000001.json', '00000000000000000002.json']
+data folders: ['day=2026-11-01', 'day=2026-11-02']

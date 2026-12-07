@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- social:start -->
+<meta name="description" content="Leader session 3 of 6. Who can do what, and where, on Azure: a role assignment is a principal, a role definition and a scope; the documented evaluation order with deny assignments first; why NotActions is not a deny; control plane versus data plane; and where Azure Policy fits.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Learn with Phoebe">
+<meta property="og:title" content="Who can do what, and where - learn azure with phoebe">
+<meta property="og:description" content="Leader session 3 of 6. Azure RBAC is additive, a deny assignment stops a request first, NotActions is a subtraction, and Owner can manage a lake without reading it.">
+<meta property="og:url" content="https://phoebefu6.github.io/learn-azure-with-phoebe/courses/a3-who-can-do-what-and-where.html">
+<meta property="og:image" content="https://phoebefu6.github.io/learn-azure-with-phoebe/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Who can do what, and where - learn azure with phoebe">
+<meta name="twitter:description" content="Leader session 3 of 6. Role assignments, the evaluation order, deny assignments, the two planes and Azure Policy.">
+<meta name="twitter:image" content="https://phoebefu6.github.io/learn-azure-with-phoebe/assets/og-cover.png">
+<!-- social:end -->
+<title>Leader session 3 · Who can do what, and where - learn azure with phoebe</title>
+<link rel="stylesheet" href="../assets/style.css?v=6">
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="wrap">
+    <span class="crumb"><a href="../index.html">learn-azure-with-phoebe</a> / Leader session 3 of 6</span>
+    <button class="btn" id="toggle-all" type="button">Expand all</button>
+    <button class="btn primary" id="zoom-toggle" type="button">Projector zoom: off</button>
+  </div>
+</div>
+
+<header class="masthead">
+  <div class="wrap">
+    <div class="eyebrow">Learn Azure with Phoebe · Leader track · Session 3 of 6</div>
+    <h1>Who can do what, <span class="accent">and where</span></h1>
+    <p class="sub">Session 2 put every person, group and managed identity behind one front door, Microsoft Entra ID (formerly Azure Active Directory). Tonight is what happens after they walk through it. Azure decides every request the same way: which role assignments reach this resource, whether a deny assignment stands in the way, what the roles add up to, and whether the request is about managing the resource or reading the data inside it. By the end you can trace a request by hand, and you will know why "just give them Owner" answers the wrong question.</p>
+    <div class="chip-row">
+      <span class="chip level">🟡 Core</span>
+      <span class="chip audience">Data and AI leaders, managers, architects</span>
+      <span class="chip audience">No code, no account</span>
+      <span class="chip time">45 min</span>
+    </div>
+    <div class="agenda">
+      <span class="a1" style="flex:1">0-3 · Welcome</span>
+      <span class="a2" style="flex:4">3-18 · Assignments, the order, two planes</span>
+      <span class="a3" style="flex:5">18-40 · Build-along: five requests through the gates</span>
+      <span class="a4" style="flex:1">40-45 · Q&amp;A</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="section" id="intro">
+    <div class="section-kicker">
+      <span class="klabel">Part 0</span>
+      <h2>Where we start</h2>
+    </div>
+    <p class="lede">Every access question on Azure has the same three blanks: who, what, and where. Azure role-based access control (Azure RBAC) fills them with a role assignment, and then evaluates every request against all the assignments that reach it, in an order Microsoft documents step by step. Leaders get into trouble in three predictable places: they think a role's exclusions block something (they do not), they forget that a deny assignment beats every role, and they assume the person who owns a storage account can read the files in it. We take one place at a time, on Brackenmoor Clinics, the constructed clinic network from sessions 1 and 2, whose storage account <code>bmlakeprod</code> holds a container of sensitive patient data. The general theory of RBAC and ABAC lives in <a href="https://phoebefu6.github.io/learn-data-access-control-with-phoebe/">Learn Data Access Control with Phoebe</a>; tonight is how Azure implements it.</p>
+
+    <div class="legend">
+      <span class="pill">🎫 Clear all three quiz questions to stamp your passport</span>
+      <span class="pill">Live = presented in the 45 minutes</span>
+      <span class="pill">Self-study = the full depth, after class</span>
+      <span class="pill">★ Build-along = you make the artifact</span>
+    </div>
+
+    <div class="callout win">
+      <p><strong>★ What you walk out with tonight.</strong> Five Brackenmoor requests traced by hand through the documented gates, each with its verdict and the one gate that decided it, plus a question to ask before anyone grants Owner: "Is this a control plane need or a data plane need?". Your five verdicts match the cases in the builder track's <a href="b8-the-rbac-and-capacity-bench.html#bench">RBAC bench</a>, so you can check your work against a resolver that scores 33 of 33.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-1">
+    <div class="section-kicker">
+      <span class="klabel">Part 1 · covers the role assignment, inheritance and the additive union</span>
+      <h2>Three parts snap into one assignment</h2>
+      <span class="tag concept">6 min live</span>
+    </div>
+    <p class="lede">A role assignment is three things joined: a security principal (a user, group, service principal or managed identity), a role definition (the list of allowed actions), and a scope (where it applies). Scope is the tree from session 1, and an assignment made at any level reaches everything below it. Then Microsoft adds the sentence that explains most surprises: "Azure RBAC is an additive model, so your effective permissions are the sum of your role assignments." Nothing subtracts across assignments. Two roles never cancel each other out; they add up.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 412" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Top: three pieces join into one role assignment. The principal is the group data-eng, the role definition is Storage Blob Data Reader, and the scope is the storage account bmlakeprod; together they make assignment a05, constructed. An arrow carries the assignment down to bmlakeprod, which sits under rg-lake under the subscription bm-data-prod, where nothing is assigned. From bmlakeprod the read right flows down to the three containers raw, curated and phi; phi holds patient data. A note says data-eng also holds Storage Blob Data Contributor on raw, and the two add up.">
+        <defs>
+          <filter id="a3aSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="31" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a3aHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a3aAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a3aH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a3aL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a3aS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+          .a3aW { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #FFFFFF; }
+          .a3aA { font: 700 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #003E73; }
+          .a3aN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+        </style>
+
+        <g filter="url(#a3aSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="30" y="44" width="200" height="50" rx="8" transform="rotate(-1.5 130 69)" fill="#EFF6FC"/>
+          <rect x="250" y="44" width="220" height="50" rx="8" transform="rotate(1.2 360 69)" fill="#EFF6FC"/>
+          <rect x="490" y="44" width="170" height="50" rx="8" transform="rotate(-1 575 69)" fill="#EFF6FC"/>
+          <rect x="690" y="44" width="160" height="50" rx="8" transform="rotate(0.8 770 69)" fill="#003E73" stroke="#003E73"/>
+          <path d="M770 98 L770 257 L548 257" marker-end="url(#a3aAr)"/>
+          <rect x="340" y="140" width="200" height="32" rx="8" transform="rotate(-0.5 440 156)" fill="#FFFFFF"/>
+          <path d="M440 174 L440 188"/>
+          <rect x="370" y="190" width="140" height="30" rx="6" transform="rotate(0.6 440 205)" fill="#FFFFFF"/>
+          <path d="M440 222 L440 236"/>
+          <rect x="340" y="238" width="200" height="38" rx="8" transform="rotate(-0.7 440 257)" fill="#FFB900"/>
+          <path d="M440 278 L440 292 M250 292 L630 292 M250 292 L250 306 M440 292 L440 306 M630 292 L630 306"/>
+          <rect x="180" y="308" width="140" height="34" rx="6" transform="rotate(1.4 250 325)" fill="#EFF6FC"/>
+          <rect x="370" y="308" width="140" height="34" rx="6" transform="rotate(-1.2 440 325)" fill="#EFF6FC"/>
+          <rect x="560" y="308" width="140" height="34" rx="6" transform="rotate(1 630 325)" fill="#EFF6FC"/>
+          <path d="M60 152 L60 340" stroke="#0078D4" stroke-width="4" marker-end="url(#a3aAr)"/>
+        </g>
+
+        <text class="a3aH" x="30" y="26">ONE ASSIGNMENT = WHO + WHAT + WHERE (BRACKENMOOR, CONSTRUCTED)</text>
+        <text class="a3aS" x="46" y="64">principal (who)</text>
+        <text class="a3aL" x="46" y="82">group data-eng</text>
+        <text class="a3aH" x="235" y="74">+</text>
+        <text class="a3aS" x="266" y="64">role definition (what)</text>
+        <text class="a3aL" x="266" y="82">Storage Blob Data Reader</text>
+        <text class="a3aH" x="475" y="74">+</text>
+        <text class="a3aS" x="506" y="64">scope (where)</text>
+        <text class="a3aL" x="506" y="82">bmlakeprod</text>
+        <text class="a3aH" x="671" y="74">=</text>
+        <text class="a3aW" x="704" y="64">one role assignment</text>
+        <text class="a3aW" x="704" y="82">a05, constructed</text>
+
+        <text class="a3aA" x="30" y="140">flows down</text>
+        <text class="a3aL" x="440" y="161" text-anchor="middle">bm-data-prod</text>
+        <text class="a3aS" x="552" y="161">nothing assigned here</text>
+        <text class="a3aL" x="440" y="210" text-anchor="middle">rg-lake</text>
+        <text class="a3aS" x="522" y="210">nothing assigned here</text>
+        <text class="a3aH" x="440" y="262" text-anchor="middle">bmlakeprod</text>
+        <text class="a3aA" x="580" y="245">assigned at the account</text>
+        <text class="a3aL" x="250" y="330" text-anchor="middle">container raw</text>
+        <text class="a3aL" x="440" y="330" text-anchor="middle">container curated</text>
+        <text class="a3aL" x="630" y="330" text-anchor="middle">container phi</text>
+        <text class="a3aS" x="250" y="362" text-anchor="middle">read inherited</text>
+        <text class="a3aS" x="440" y="362" text-anchor="middle">read inherited</text>
+        <text class="a3aS" x="630" y="362" text-anchor="middle">read inherited; patient data</text>
+
+        <text class="a3aN" x="30" y="396">Additive: data-eng also holds Storage Blob Data Contributor on raw, so jonah can write there too.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - an assignment lands on one scope and reaches every scope below it; a reader at the account reads every container, phi included</figcaption>
+    </figure>
+
+    <details class="card" open>
+      <summary><span class="mode live">Live</span>Three parts, one assignment<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Read an assignment out loud as a sentence and most design mistakes become audible. "The group data-eng may read blobs anywhere in bmlakeprod." Said that way, the room hears the problem straight away: anywhere includes <code>phi</code>, the container with sensitive patient data. The assignment did nothing wrong. It did exactly what inheritance promises: Azure RBAC overview describes scope as a parent-child relationship, so a grant at the storage account reaches every container in it.</p>
+        <p>The second sentence to say out loud is the additive one. "Azure RBAC is an additive model, so your effective permissions are the sum of your role assignments." Jonah is in data-eng, and data-eng holds three assignments at Brackenmoor (constructed): Contributor on <code>rg-lake</code>, Storage Blob Data Contributor on container <code>raw</code>, and Storage Blob Data Reader on <code>bmlakeprod</code>. Jonah's rights are the union of all three, plus anything granted to jonah directly or to any group he belongs to. And Microsoft says "Role assignments are transitive for groups": a group inside a group passes its assignments through. Kofi is in ai-team, ai-team is a member of lake-readers, and so kofi reads container <code>curated</code> without anyone having assigned him anything there.</p>
+        <p>The practical rule for a leader: when someone asks "what can this person do?", the answer is never one assignment. It is every assignment, on every group they sit in, at their scope and every scope above it.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Over 100 built-in roles, and the four that matter first<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Microsoft lists "over 100" built-in Azure roles. A data leader needs four to start, because almost every conversation comes back to them:</p>
+        <ul>
+          <li><strong>Owner</strong>: every action (<code>*</code>), including granting access to others. No DataActions at all.</li>
+          <li><strong>Contributor</strong>: every action (<code>*</code>) minus a list of NotActions. The live built-in role, read 7 December 2026, has 11 NotActions entries, among them <code>Microsoft.Authorization/*/Write</code> and <code>Microsoft.Authorization/*/Delete</code>: a Contributor can build and delete resources but cannot hand out access. The example on the Understand Azure role definitions page shows an older copy with 8; trust the built-in roles page.</li>
+          <li><strong>Reader</strong>: <code>*/read</code>. Sees everything at its scope, changes nothing.</li>
+          <li><strong>User Access Administrator</strong>: read plus <code>Microsoft.Authorization/*</code>. It manages who has access and nothing else.</li>
+        </ul>
+        <p>The data roles come next, and they are a separate family: Storage Blob Data Reader, Storage Blob Data Contributor and Storage Blob Data Owner carry DataActions, the actions on the bytes themselves. Part 3 is about why that split exists. The role definitions quoted on these pages come from the Azure built-in roles pages, updated 26 November 2026 and read 7 December 2026; role definitions change, so read the live page before you design around one.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The group nobody remembered nesting.</strong> An access review lists every person with a direct assignment on the lake and finds nothing alarming. Months later an audit asks how an AI team member read a curated table. The answer is a group nested inside the readers group two years earlier, for a pilot nobody remembers. Every assignment was correct on its own; the review only looked one level deep. The story is a constructed composite of a common pattern, mirrored at Brackenmoor by kofi, ai-team and lake-readers.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-2">
+    <div class="section-kicker">
+      <span class="klabel">Part 2 · covers the evaluation order, deny assignments, and why NotActions is not a deny</span>
+      <h2>The order Azure checks, and the gate that says no first</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">Microsoft documents how Azure RBAC decides whether a user has access to a resource, step by step. The token carries the user and their groups, transitive ones included. Azure Resource Manager "retrieves all the role assignments and deny assignments" that apply at the resource's scope. "If a deny assignment applies, access is blocked." Only then does it add up the roles, subtract each role's exclusions (<code>Actions - NotActions = Effective management permissions</code>, and the same for DataActions minus NotDataActions), and check any conditions. A request is allowed only if it gets through every gate.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 312" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Six gates in a row, left to right. Gate 1, the token: you plus every group, nested. Gate 2, highlighted, the deny check: if a deny assignment applies, access is blocked, and a drop below says no role can override it. Gate 3, the union of every assignment at or above the scope. Gate 4, subtract: Actions minus NotActions, with a drop below saying if nothing is left the result is not granted. Gate 5, conditions, only where an ABAC rule sits. Gate 6, allowed. Notes say data requests run the same subtraction with DataActions minus NotDataActions, and NotActions trims only one role's own grant.">
+        <defs>
+          <filter id="a3bSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="43" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a3bHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a3bAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a3bH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a3bL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a3bS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+          .a3bW { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #FFFFFF; }
+          .a3bA { font: 700 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #003E73; }
+          .a3bN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+        </style>
+
+        <g filter="url(#a3bSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="30" y="70" width="125" height="90" rx="10" transform="rotate(-0.8 92 115)" fill="#EFF6FC"/>
+          <rect x="169" y="70" width="125" height="90" rx="10" transform="rotate(0.7 231 115)" fill="#FFB900"/>
+          <rect x="308" y="70" width="125" height="90" rx="10" transform="rotate(-0.6 370 115)" fill="url(#a3bHc)"/>
+          <rect x="447" y="70" width="125" height="90" rx="10" transform="rotate(0.8 509 115)" fill="#FFFFFF"/>
+          <rect x="586" y="70" width="125" height="90" rx="10" transform="rotate(-0.7 648 115)" fill="#E5FAFF"/>
+          <rect x="725" y="70" width="125" height="90" rx="10" transform="rotate(0.6 787 115)" fill="#003E73" stroke="#003E73"/>
+          <path d="M157 115 L167 115" marker-end="url(#a3bAr)"/>
+          <path d="M296 115 L306 115" marker-end="url(#a3bAr)"/>
+          <path d="M435 115 L445 115" marker-end="url(#a3bAr)"/>
+          <path d="M574 115 L584 115" marker-end="url(#a3bAr)"/>
+          <path d="M713 115 L723 115" marker-end="url(#a3bAr)"/>
+          <path d="M231 164 L231 196" marker-end="url(#a3bAr)"/>
+          <path d="M509 164 L509 196" marker-end="url(#a3bAr)"/>
+          <rect x="150" y="200" width="170" height="48" rx="8" transform="rotate(-1.2 235 224)" fill="#FFFFFF"/>
+          <rect x="420" y="200" width="180" height="48" rx="8" transform="rotate(1 510 224)" fill="#FFFFFF"/>
+        </g>
+
+        <text class="a3bH" x="30" y="26">THE DOCUMENTED ORDER: ONE REQUEST, SIX GATES</text>
+        <text class="a3bA" x="30" y="56">a request moves left to right and stops at the first gate that says no</text>
+        <text class="a3bL" x="42" y="96">1 token</text>
+        <text class="a3bS" x="42" y="116">you plus every</text>
+        <text class="a3bS" x="42" y="134">group, nested</text>
+        <text class="a3bL" x="181" y="96">2 deny check</text>
+        <text class="a3bL" x="181" y="116">if one applies,</text>
+        <text class="a3bL" x="181" y="134">access blocked</text>
+        <text class="a3bL" x="320" y="96">3 union</text>
+        <text class="a3bS" x="320" y="116">every assignment</text>
+        <text class="a3bS" x="320" y="134">at or above</text>
+        <text class="a3bL" x="459" y="96">4 subtract</text>
+        <text class="a3bS" x="459" y="116">Actions minus</text>
+        <text class="a3bS" x="459" y="134">NotActions</text>
+        <text class="a3bL" x="598" y="96">5 conditions</text>
+        <text class="a3bS" x="598" y="116">only where an</text>
+        <text class="a3bS" x="598" y="134">ABAC rule sits</text>
+        <text class="a3bW" x="737" y="96">6 allowed</text>
+        <text class="a3bW" x="737" y="116">a role grants</text>
+        <text class="a3bW" x="737" y="134">the action</text>
+        <text class="a3bL" x="164" y="221">blocked: denied</text>
+        <text class="a3bS" x="164" y="239">no role can override it</text>
+        <text class="a3bL" x="434" y="221">nothing left</text>
+        <text class="a3bS" x="434" y="239">result: not granted</text>
+
+        <text class="a3bN" x="30" y="278">Data requests run the same subtraction: DataActions minus NotDataActions.</text>
+        <text class="a3bN" x="30" y="298">NotActions trims one role's own grant. Another role in the union can still add the action back.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the yellow gate runs before any role is counted; a deny assignment is the only thing that beats a role</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>NotActions is a subtraction, not a wall<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>This is the single most common misreading of Azure RBAC, and Microsoft answers it in one line on the Understand Azure role definitions page: "NotActions is not a deny rule - it is simply a convenient way to create a set of allowed actions". (The page writes a dash we render as a hyphen.) NotActions lives inside one role definition. It shortens that role's own list. It says nothing about what any other role grants.</p>
+        <p>Brackenmoor shows both halves (constructed). Jonah holds Contributor on <code>rg-lake</code>. Contributor's NotActions remove <code>Microsoft.Authorization/*/Write</code>, so jonah cannot write a role assignment there: not granted. Amara holds Contributor too, through platform-admins on the <code>data</code> management group, and Contributor's NotActions apply to her copy just the same. But amara also holds User Access Administrator on <code>bm-data-prod</code>, which grants <code>Microsoft.Authorization/*</code>. In the union, that role adds the action back, so amara is allowed. If NotActions were a wall, she would be blocked.</p>
+        <p>That is exactly the mistake the builder track's bench breaks on purpose. The <a href="b8-the-rbac-and-capacity-bench.html#bench">RBAC resolver</a> scores <strong>33 of 33</strong> on its constructed Brackenmoor cases; the version that treats NotActions as a deny scores <strong>29 of 33</strong> and fails four cases, amara's among them. If you want something to be impossible regardless of roles, NotActions is the wrong tool. A deny assignment, or Azure Policy in Part 3, is where that conversation goes.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Where deny assignments come from today<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Deny assignments are the one thing that beats a role, and you mostly cannot write them yourself. The List Azure deny assignments page says "Customer-managed deny assignments are currently in private preview"; for everything generally available, "Azure creates and manages deny assignments", for example on behalf of deployment stacks and managed applications. A deny assignment names the actions it blocks, the principals it applies to (with "All Principals" written as the all-zeros GUID), the principals excluded from it (<code>ExcludePrincipals</code>), and whether it stops at its own scope (<code>DoNotApplyToChildScopes</code>).</p>
+        <p>Deployment stacks are the route most data teams will meet. A stack's deny setting is one of <code>none</code>, <code>denyDelete</code> or <code>denyWriteAndDelete</code>, with up to five excluded principals and 200 excluded actions, and Create and deploy Azure deployment stacks in Bicep is precise about the limit: it "only applies to the control plane operations and not the data plane operations". So a stack can stop someone deleting the storage account, and it cannot stop them deleting a blob. Stacks are created with Bicep or the CLI; infrastructure as code itself lives in <a href="https://phoebefu6.github.io/learn-terraform-with-phoebe/">Learn Terraform with Phoebe</a>.</p>
+        <p>Brackenmoor (constructed) runs two stacks: <strong>lake-guard</strong> denies <code>*/delete</code> on <code>bmlakeprod</code> for all principals except platform-admins, and does not apply to child scopes, so a container below the account can still be deleted by someone whose role allows it; <strong>ai-guard</strong> denies deletes on <code>bm-aoai</code> and does apply to child scopes, protecting the <code>letters-gpt</code> deployment.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The custom role that was meant to stop deletes.</strong> A platform team writes a custom role for analysts: everything, minus delete, in NotActions. It looks safe in review. Then an analyst is added to an engineering group that holds Contributor on the same resource group, and a production table's storage disappears in a clean-up script. The custom role never blocked anything; it only declined to grant. The story is a constructed composite of a common pattern.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-3">
+    <div class="section-kicker">
+      <span class="klabel">Part 3 · covers control plane versus data plane, and Azure Policy</span>
+      <h2>Managing the lake is not reading the lake</h2>
+      <span class="tag concept">4 min live</span>
+    </div>
+    <p class="lede">Every Azure resource has two doors. The control plane is managing the resource: create it, configure it, set its network rules, delete it. Those are Actions. The data plane is the content: read a blob, write a file, get a secret. Those are DataActions, and the familiar admin roles do not carry any. Microsoft puts it in one sentence: "Control plane access is not inherited to your data plane." For a lake with patient data in it, that split is the most useful control you have.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The storage account bmlakeprod drawn as one box with two doors. Upper door, the control plane: settings, keys and network. Lower door, the data plane: the blobs in raw, curated and phi. On the left, highlighted, Owner at bm-data-prod reaches the control plane and manages the account; the same Owner trying to read a blob is stopped because Owner has no DataActions, not granted. On the right, Reader at the subscription sees the account but no data, and Storage Blob Data Reader reads blobs through the data plane door. Notes quote that control plane access is not inherited to the data plane, and that Owner can still list the account keys, a side door that disabling Shared Key closes.">
+        <defs>
+          <filter id="a3cSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="57" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a3cHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a3cAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a3cH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a3cL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a3cS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+          .a3cA { font: 700 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #003E73; }
+          .a3cN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+        </style>
+
+        <g filter="url(#a3cSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="300" y="50" width="280" height="290" rx="14" transform="rotate(-0.4 440 195)" fill="#FFFFFF"/>
+          <rect x="330" y="104" width="220" height="64" rx="8" transform="rotate(0.5 440 136)" fill="#EFF6FC"/>
+          <rect x="330" y="206" width="220" height="84" rx="8" fill="url(#a3cHc)"/>
+          <rect x="30" y="108" width="220" height="56" rx="8" transform="rotate(-1.2 140 136)" fill="#FFB900"/>
+          <rect x="30" y="222" width="220" height="56" rx="8" transform="rotate(1 140 250)" fill="#FFFFFF"/>
+          <rect x="630" y="108" width="220" height="56" rx="8" transform="rotate(1.1 740 136)" fill="#FFFFFF"/>
+          <rect x="630" y="222" width="220" height="56" rx="8" transform="rotate(-0.9 740 250)" fill="#E5FAFF"/>
+          <path d="M254 136 L326 136" marker-end="url(#a3cAr)"/>
+          <path d="M254 250 L282 250"/>
+          <path d="M292 234 L292 266" stroke-width="4"/>
+          <path d="M626 136 L554 136" marker-end="url(#a3cAr)"/>
+          <path d="M626 250 L554 250" marker-end="url(#a3cAr)"/>
+        </g>
+
+        <text class="a3cH" x="30" y="26">TWO DOORS INTO ONE STORAGE ACCOUNT (BRACKENMOOR, CONSTRUCTED)</text>
+        <text class="a3cH" x="316" y="76">bmlakeprod</text>
+        <text class="a3cL" x="346" y="128">control plane</text>
+        <text class="a3cS" x="346" y="148">settings, keys, network</text>
+        <text class="a3cL" x="346" y="196">data plane</text>
+        <text class="a3cS" x="346" y="312">blobs in raw, curated, phi</text>
+
+        <text class="a3cA" x="30" y="98">control plane door</text>
+        <text class="a3cL" x="44" y="132">Owner at bm-data-prod</text>
+        <text class="a3cL" x="44" y="150">manages the account</text>
+        <text class="a3cA" x="30" y="212">data plane door</text>
+        <text class="a3cL" x="44" y="246">same Owner, read a blob</text>
+        <text class="a3cS" x="44" y="264">Owner has no DataActions</text>
+        <text class="a3cS" x="44" y="298">not granted</text>
+
+        <text class="a3cA" x="630" y="98">control plane door</text>
+        <text class="a3cL" x="644" y="132">Reader at the subscription</text>
+        <text class="a3cS" x="644" y="150">sees the account, no data</text>
+        <text class="a3cA" x="630" y="212">data plane door</text>
+        <text class="a3cL" x="644" y="246">Storage Blob Data Reader</text>
+        <text class="a3cS" x="644" y="264">reads blobs: data plane</text>
+
+        <text class="a3cN" x="30" y="366">"Control plane access is not inherited to your data plane." Understand Azure role definitions.</text>
+        <text class="a3cN" x="30" y="386">Owner can still list the account keys: a side door that disabling Shared Key closes.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the yellow Owner manages bmlakeprod and still cannot read a blob in it without a data role</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Owner can manage the lake and still not read it<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Understand Azure role definitions gives the example with two people. Alice holds Owner at a subscription; Bob holds Storage Blob Data Contributor. Alice can manage the storage account and everything about it, but she "cannot read the blobs inside a container" through her role. Bob can. The same page says of Reader on a subscription that the user "can view the storage account, but by default they can't view the underlying data". "Control plane access is not inherited to your data plane" holds when the container's authentication method is Microsoft Entra ID.</p>
+        <p>There is a side door, and it belongs in the room. Owner and Contributor include <code>listKeys/action</code>, and the account keys read everything. At Brackenmoor (constructed), amara cannot read a blob in <code>phi</code> through any role, yet she can list the keys. Closing that door is a storage setting, disabling Shared Key access, which the builder sessions handle. For a leader the point is simpler: a data role is how people should read data, and an admin role is how people should run the account, and those are two different approvals.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Azure Policy is not RBAC<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>RBAC answers "may this person do this?". Azure Policy answers a different question: "is this resource the way we said it must be?". The Azure Policy overview says it "ensures that resource state is compliant to your business rules without concern for who made the change", while "Azure RBAC focuses on managing user actions at different scopes". It also calls itself "an explicit deny system": a policy with the deny effect rejects a non-compliant resource even when the person's role allows the change. Compliance of existing resources is evaluated on a standard 24-hour cycle, so the compliance view can trail a change. Use Policy for rules about resources (allowed regions, required tags, no public network access); use RBAC for rules about people.</p>
+        <p>Attribute-based access control (ABAC) is the third tool, and on Azure it is narrow. Conditions can be added only to role assignments "that have blob storage or queue storage data actions", on attributes such as container name, blob path or blob index tags. And a condition only narrows a grant: "You cannot explicitly deny access to specific resources using conditions." Brackenmoor (constructed) uses one: <code>mi-letters</code>, the letter-summary app's managed identity, holds Storage Blob Data Reader on the account only where the container is <code>phi</code> and the path starts with <code>letters/</code>. The general theory of attributes and policies belongs to <a href="https://phoebefu6.github.io/learn-data-access-control-with-phoebe/">Learn Data Access Control with Phoebe</a>.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>Owner for everyone so nobody is blocked.</strong> A deadline, a blocked analyst, and Owner goes on the production subscription. The bench in builder session 8 runs exactly this on Brackenmoor: granting lena Owner on <code>bm-data-prod</code> takes her from <strong>1 to 13 of 22</strong> modelled operations. She still cannot read the blobs in <code>raw</code>, which was the actual request, because Owner has no DataActions; and she still cannot delete <code>bmlakeprod</code>, because the lake-guard deny assignment stands in front of every role (<a href="b8-the-rbac-and-capacity-bench.html#bench">see the bench</a>). Twelve new powers, none of them the one she needed. The story is a constructed composite of a common pattern; the counts are the bench's computed figures.</p>
+    </div>
+  </section>
+
+  <section class="section" id="demo-1">
+    <div class="section-kicker">
+      <span class="klabel">Build-along</span>
+      <h2>Five requests through the gates, by hand</h2>
+      <span class="tag demo">★ 22 min · everyone builds</span>
+    </div>
+    <p class="lede">No portal and no account. You get one sheet: who holds what at Brackenmoor Clinics (constructed), drawn below. Five requests arrive. For each one, walk the gates from Part 2 in order, write the verdict (allowed, denied, or not granted), and name the gate that decided it. "Denied" means a deny assignment stopped it; "not granted" means no role reached it. The first request is worked through in full; the rest are yours, with answers to check after. Every verdict matches a case in the <a href="b8-the-rbac-and-capacity-bench.html#bench">RBAC bench</a>.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 336" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A worksheet of who holds what at the constructed Brackenmoor Clinics. platform-admins, which is amara: Contributor on management group data. amara: User Access Administrator on bm-data-prod. data-eng, which is jonah: Contributor on rg-lake, Storage Blob Data Contributor on container raw, and Storage Blob Data Reader on bmlakeprod. bi-analysts, which is lena: Reader on bm-bi-prod. lake-readers, which is lena and ai-team: Storage Blob Data Reader on container curated. mi-letters: Storage Blob Data Reader on bmlakeprod with a condition, container phi and path letters only. Highlighted last row: the lake-guard deny assignment, delete on bmlakeprod for all principals, excluding platform-admins, not applying to child scopes.">
+        <defs>
+          <filter id="a3dSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="61" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a3dHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a3dAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a3dH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a3dL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a3dS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+          .a3dN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+        </style>
+
+        <g filter="url(#a3dSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="30" y="24" width="820" height="276" rx="8" transform="rotate(-0.3 440 162)" fill="#FFFFFF"/>
+          <path d="M30 54 L850 54"/>
+          <path d="M240 24 L240 300 M460 24 L460 300 M630 24 L630 300" stroke="#C8C6C4"/>
+          <path d="M40 80 L840 80 M40 106 L840 106 M40 132 L840 132 M40 158 L840 158 M40 184 L840 184 M40 210 L840 210 M40 236 L840 236 M40 262 L840 262" stroke="#EDEBE9"/>
+          <rect x="36" y="266" width="808" height="30" rx="4" fill="#FFB900" stroke="#FFB900"/>
+        </g>
+
+        <text class="a3dH" x="44" y="44">who (principal)</text>
+        <text class="a3dH" x="254" y="44">role</text>
+        <text class="a3dH" x="474" y="44">scope</text>
+        <text class="a3dH" x="644" y="44">note</text>
+
+        <text class="a3dL" x="44" y="72">platform-admins (amara)</text>
+        <text class="a3dS" x="254" y="72">Contributor</text>
+        <text class="a3dS" x="474" y="72">management group data</text>
+        <text class="a3dS" x="644" y="72">inherits to both subscriptions</text>
+
+        <text class="a3dL" x="44" y="98">amara</text>
+        <text class="a3dS" x="254" y="98">User Access Administrator</text>
+        <text class="a3dS" x="474" y="98">bm-data-prod</text>
+        <text class="a3dS" x="644" y="98">manages access, no data</text>
+
+        <text class="a3dL" x="44" y="124">data-eng (jonah)</text>
+        <text class="a3dS" x="254" y="124">Contributor</text>
+        <text class="a3dS" x="474" y="124">rg-lake (prod)</text>
+        <text class="a3dS" x="644" y="124">control plane only</text>
+
+        <text class="a3dL" x="44" y="150">data-eng (jonah)</text>
+        <text class="a3dS" x="254" y="150">Storage Blob Data Contributor</text>
+        <text class="a3dS" x="474" y="150">container raw</text>
+        <text class="a3dS" x="644" y="150">read, write, delete blobs</text>
+
+        <text class="a3dL" x="44" y="176">data-eng (jonah)</text>
+        <text class="a3dS" x="254" y="176">Storage Blob Data Reader</text>
+        <text class="a3dS" x="474" y="176">bmlakeprod</text>
+        <text class="a3dS" x="644" y="176">read blobs, every container</text>
+
+        <text class="a3dL" x="44" y="202">bi-analysts (lena)</text>
+        <text class="a3dS" x="254" y="202">Reader</text>
+        <text class="a3dS" x="474" y="202">bm-bi-prod</text>
+        <text class="a3dS" x="644" y="202">a different subscription</text>
+
+        <text class="a3dL" x="44" y="228">lake-readers (lena, ai-team)</text>
+        <text class="a3dS" x="254" y="228">Storage Blob Data Reader</text>
+        <text class="a3dS" x="474" y="228">container curated</text>
+        <text class="a3dS" x="644" y="228">curated only</text>
+
+        <text class="a3dL" x="44" y="254">mi-letters</text>
+        <text class="a3dS" x="254" y="254">Storage Blob Data Reader</text>
+        <text class="a3dS" x="474" y="254">bmlakeprod</text>
+        <text class="a3dS" x="644" y="254">phi and letters/ only (ABAC)</text>
+
+        <text class="a3dL" x="44" y="286">lake-guard (deny)</text>
+        <text class="a3dL" x="254" y="286">*/delete, all principals</text>
+        <text class="a3dL" x="474" y="286">bmlakeprod only</text>
+        <text class="a3dL" x="644" y="286">excludes platform-admins</text>
+
+        <text class="a3dN" x="30" y="322">Constructed. lake-guard has DoNotApplyToChildScopes: containers below the account are not covered.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the only sheet you need for all five traces; the yellow row is checked before any role is counted</figcaption>
+    </figure>
+
+    <div class="steps">
+      <div class="step">
+        <p><strong>Request 1, worked: amara reads a blob in container phi.</strong> Walk every gate even when you think you know the answer; the habit is the point. Amara is the most senior admin on the sheet, which is exactly why this one is worth tracing.</p>
+        <div class="prompt-box good"><span class="label">★ Worked example: amara, read blob, container phi</span>Gate 1 token:      amara + platform-admins
+Gate 2 deny:       lake-guard blocks */delete only; a read is not a delete. No deny applies.
+Gate 3 union:      Contributor (from management group data, inherited)
+                   User Access Administrator (bm-data-prod, inherited)
+Gate 4 subtract:   blob read is a DataAction. Neither role has any DataActions.
+                   Nothing is left to allow.
+Verdict:           NOT GRANTED   (decided at gate 4: control plane is not data plane)
+Note:              she can still list the account keys (Contributor has listKeys/action)
+Bench case:        c10</div>
+      </div>
+      <div class="step">
+        <p><strong>Request 2: jonah writes a file to container raw.</strong> Trace it yourself first. Which of jonah's three assignments reaches <code>raw</code>, and is a write a DataAction or an Action?</p>
+        <div class="prompt-box good"><span class="label">★ Check your trace: jonah, write blob, container raw</span>Gate 1 token:      jonah + data-eng
+Gate 2 deny:       lake-guard blocks deletes only. No deny applies.
+Gate 3 union:      Contributor (rg-lake), Storage Blob Data Contributor (raw),
+                   Storage Blob Data Reader (bmlakeprod, inherited)
+Gate 4 subtract:   Storage Blob Data Contributor grants blobs/write
+Verdict:           ALLOWED
+Bench case:        c02</div>
+      </div>
+      <div class="step">
+        <p><strong>Request 3: jonah deletes the storage account bmlakeprod.</strong> Contributor on <code>rg-lake</code> allows deleting anything inside it. Does that matter here?</p>
+        <div class="prompt-box good"><span class="label">★ Check your trace: jonah, delete bmlakeprod</span>Gate 1 token:      jonah + data-eng
+Gate 2 deny:       lake-guard (*/delete at bmlakeprod, all principals,
+                   only platform-admins excluded). jonah is not excluded.
+Verdict:           DENIED   (decided at gate 2; Contributor never gets counted)
+Bench case:        c05</div>
+      </div>
+      <div class="step">
+        <p><strong>Request 4: lena reads a file in container raw.</strong> Lena sits in two groups. Check both, and check where each assignment lands.</p>
+        <div class="prompt-box good"><span class="label">★ Check your trace: lena, read blob, container raw</span>Gate 1 token:      lena + bi-analysts + lake-readers
+Gate 2 deny:       no deny applies to a read
+Gate 3 union:      Reader on bm-bi-prod: a different subscription, does not reach bmlakeprod
+                   Storage Blob Data Reader on container curated: a sibling, not a parent of raw
+                   Nothing reaches raw.
+Verdict:           NOT GRANTED   (decided at gate 3)
+Bench case:        c15</div>
+      </div>
+      <div class="step">
+        <p><strong>Request 5: mi-letters reads phi/letters/2026/11/clinic-04.txt.</strong> The letter-summary app's managed identity, and the one condition on the sheet. Evaluate the condition against this exact container and path.</p>
+        <div class="prompt-box good"><span class="label">★ Check your trace: mi-letters, read blob, phi/letters/...</span>Gate 1 token:      mi-letters (system-assigned managed identity)
+Gate 2 deny:       no deny applies to a read
+Gate 3 union:      Storage Blob Data Reader on bmlakeprod, inherited to container phi
+Gate 4 subtract:   blobs/read is in its DataActions
+Gate 5 condition:  container name is phi            true
+                   path starts with letters/        true
+Verdict:           ALLOWED   (by condition)
+Bench case:        c24   (the same identity on phi/labs/... is not granted: c25)</div>
+      </div>
+    </div>
+
+    <div class="prompt-box bad"><span class="label">✗ Three habits that make every trace come out wrong</span>give Owner at the subscription so nobody is blocked
+rely on a custom role's NotActions to block deletes
+put the storage key or a secret in a resource tag "for the pipeline"</div>
+
+    <div class="callout tip">
+      <p><strong>Ask "control plane or data plane?" before "which role?".</strong> When someone asks for access, the first question is whether they need to run the resource or read what is in it. Running it is an Actions role at the narrowest scope that works. Reading it is a data role, on the container rather than the account when the account holds patient data. Almost every over-grant starts by skipping this question.</p>
+    </div>
+  </section>
+
+  <section class="section" id="exercise">
+    <div class="section-kicker">
+      <span class="klabel">Homework</span>
+      <h2>Before session 4</h2>
+      <span class="tag exercise">30 min</span>
+    </div>
+    <ol>
+      <li><strong>Count your Owners.</strong> Ask your Azure administrator for the list of Owner assignments on your production data subscription, including those inherited from management groups and those held through groups. For each, write whether the person needs to manage the account or read the data.</li>
+      <li><strong>Find one NotActions you are relying on.</strong> If your organisation uses custom roles, find one whose NotActions someone believes "blocks" something. Check whether any other role the same people hold grants it back.</li>
+      <li><strong>Ask where deny assignments exist.</strong> Are any deployment stacks with deny settings in place on your data resources, and which principals are excluded? If the answer is "none", write down which resource you would protect first.</li>
+      <li><strong>Trace one real request.</strong> Pick one person on your team and one container of sensitive data. Walk the five gates on paper. Bring the verdict to session 4, where we look at what actually sits in the storage you just protected.</li>
+    </ol>
+  </section>
+
+  <section class="section" id="quiz">
+    <div class="section-kicker">
+      <span class="klabel">Check yourself</span>
+      <h2>Three questions</h2>
+    </div>
+    <p>Clear all three and leader session 3 gets stamped in your passport.</p>
+
+    <div class="quiz-q" data-answer="1">
+      <p class="qtext">1 · A role definition lists <code>Microsoft.Authorization/*/Write</code> in its NotActions. What does that do?</p>
+      <button class="qopt" type="button">A · Blocks that action for the person, whatever other roles they hold</button>
+      <button class="qopt" type="button">B · Removes that action from this role's own grant; another role in the union can still allow it</button>
+      <button class="qopt" type="button">C · Creates a deny assignment at the role's scope</button>
+      <button class="qopt" type="button">D · Applies only to data plane requests</button>
+      <p class="qwhy">"NotActions is not a deny rule - it is simply a convenient way to create a set of allowed actions." It shortens one role's list. At Brackenmoor, Contributor's NotActions remove role-assignment writes, but amara's User Access Administrator grants them back, so she is allowed.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="3">
+      <p class="qtext">2 · A request is covered by a deny assignment, and the person also holds Owner at the same scope. What happens?</p>
+      <button class="qopt" type="button">A · Owner wins, because it includes every action</button>
+      <button class="qopt" type="button">B · The more recent of the two assignments wins</button>
+      <button class="qopt" type="button">C · Azure asks the person to confirm the action</button>
+      <button class="qopt" type="button">D · Access is blocked: deny assignments are checked before roles are added up</button>
+      <p class="qwhy">In the documented order, Azure Resource Manager retrieves role assignments and deny assignments, and "If a deny assignment applies, access is blocked." Only an excluded principal escapes it, which is why Brackenmoor's lake-guard names platform-admins explicitly.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="2">
+      <p class="qtext">3 · Can someone with Owner on a subscription read the blobs in a storage account inside it, through that role alone?</p>
+      <button class="qopt" type="button">A · Yes, Owner includes every action and every data action</button>
+      <button class="qopt" type="button">B · Yes, but only in containers they created</button>
+      <button class="qopt" type="button">C · No: Owner is control plane; reading blobs needs a data role such as Storage Blob Data Reader</button>
+      <button class="qopt" type="button">D · No, because Owner is blocked from storage accounts by default</button>
+      <p class="qwhy">"Control plane access is not inherited to your data plane." Owner has no DataActions, so Alice in Microsoft's example "cannot read the blobs inside a container". Owner can still list the account keys, which is a separate door to close.</p>
+    </div>
+
+    <p class="quiz-score"></p>
+  </section>
+
+  <section class="section" id="official">
+    <div class="section-kicker">
+      <span class="klabel">Sources covered</span>
+      <h2>What this session teaches, and where it came from</h2>
+    </div>
+    <div class="covered">
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Role assignment = principal + role definition + scope; additive model; transitive groups; the evaluation order</span><span class="note">What is Azure role-based access control (Azure RBAC)?, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">NotActions is not a deny; control plane versus data plane; the Alice example; Reader on storage</span><span class="note">Understand Azure role definitions, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Over 100 built-in roles; Owner, Contributor (11 NotActions), Reader, User Access Administrator, storage data roles</span><span class="note">Azure built-in roles (privileged, general, storage), Microsoft Learn, read 7 December 2026; Azure roles, Microsoft Entra roles, and classic subscription administrator roles, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Deny assignments: private preview for customers, Azure-managed for GA, ExcludePrincipals, DoNotApplyToChildScopes</span><span class="note">List Azure deny assignments, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Deployment-stack deny settings, control plane only</span><span class="note">Create and deploy Azure deployment stacks in Bicep, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Azure Policy versus RBAC, explicit deny, 24-hour compliance cycle</span><span class="note">Azure Policy overview, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">ABAC conditions on blob and queue data actions; conditions cannot deny</span><span class="note">Azure ABAC conditions overview; Azure role assignment condition format and syntax, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Bench figures: 33 of 33, 29 of 33 with NotActions as a deny, lena 1 to 13 of 22</span><span class="note">Computed by the builder track's RBAC resolver on its constructed fixture; role definitions copied from the built-in roles pages</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">Brackenmoor Clinics, its assignments and deny assignments, and the three real-world stories</span><span class="note">Constructed: a fictional clinic network and composites of common patterns</span></div>
+    </div>
+    <p class="mono" style="margin-top:14px">Every fact on this page, and its verification tier, is recorded in the course's source map.</p>
+  </section>
+
+  <section class="cheat" id="cheatsheet">
+    <h3>Leader session 3 cheat sheet <span>· pin this</span></h3>
+    <div class="grid-2">
+      <div class="cheat-item"><b>The assignment</b><span>Principal + role definition + scope. It reaches every scope below the one it lands on.</span></div>
+      <div class="cheat-item"><b>Additive</b><span>Effective rights are the sum of every assignment, through every group, nested ones included.</span></div>
+      <div class="cheat-item"><b>The order</b><span>Token, deny assignments, union, Actions minus NotActions, conditions, allowed.</span></div>
+      <div class="cheat-item"><b>NotActions</b><span>A subtraction inside one role, never a deny. Another role can grant it back.</span></div>
+      <div class="cheat-item"><b>Two planes</b><span>Owner and Contributor run the account; only data roles read the blobs. Watch listKeys.</span></div>
+      <div class="cheat-item"><b>Policy and ABAC</b><span>Policy judges resources, not people. Conditions narrow blob and queue grants; they cannot deny.</span></div>
+    </div>
+  </section>
+
+  <div class="callout next">
+    <span class="nx-pill">Next session</span>
+    <p>We just protected <code>bmlakeprod</code> without opening it. Session 4 asks what belongs inside it: which Brackenmoor data is many small writes and which is read-mostly analysis, when it belongs in Azure SQL or Cosmos DB instead, and what one switch turns a storage account into a data lake.</p>
+  </div>
+
+  <footer class="pagefoot">
+    <span>Leader session 3 of 6 · learn-azure-with-phoebe · by Phoebe Fu &nbsp;·&nbsp; 📚 <a href="https://phoebefu6.github.io/learn-with-phoebe/">Learn with Phoebe ↗</a></span>
+    <span><a href="a2-entra-id-is-the-front-door.html">← Prev: Entra ID is the front door</a> &nbsp;·&nbsp; <a href="a4-where-the-data-lives.html">Next: Where the data lives →</a></span>
+  </footer>
+
+</main>
+
+<script src="../assets/app.js?v=3"></script>
+</body>
+</html>

@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- social:start -->
+<meta name="description" content="Builder session 4 of 8. Hold the same 20,000 constructed clinic appointments as relational tables and as JSON documents, then measure what three partition keys would do to them, with the real output of every step.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Learn with Phoebe">
+<meta property="og:title" content="Azure SQL and Cosmos DB by hand - learn azure with phoebe">
+<meta property="og:description" content="Builder session 4 of 8. Tables and a join for Azure SQL, documents and a partition key for Cosmos DB, and a real run that shows one key putting 45% of the data in one partition.">
+<meta property="og:url" content="https://phoebefu6.github.io/learn-azure-with-phoebe/courses/b4-azure-sql-and-cosmos-db-by-hand.html">
+<meta property="og:image" content="https://phoebefu6.github.io/learn-azure-with-phoebe/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Azure SQL and Cosmos DB by hand - learn azure with phoebe">
+<meta name="twitter:description" content="Builder session 4 of 8. Rows, documents, partition keys and request units, built by hand on a laptop with DuckDB.">
+<meta name="twitter:image" content="https://phoebefu6.github.io/learn-azure-with-phoebe/assets/og-cover.png">
+<!-- social:end -->
+<title>Builder session 4 · Azure SQL and Cosmos DB by hand - learn azure with phoebe</title>
+<link rel="stylesheet" href="../assets/style.css?v=6">
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="wrap">
+    <span class="crumb"><a href="../index.html">learn-azure-with-phoebe</a> / Builder session 4 of 8</span>
+    <button class="btn" id="toggle-all" type="button">Expand all</button>
+    <button class="btn primary" id="zoom-toggle" type="button">Projector zoom: off</button>
+  </div>
+</div>
+
+<header class="masthead">
+  <div class="wrap">
+    <div class="eyebrow">Learn Azure with Phoebe · Builder track · Session 4 of 8</div>
+    <h1>Azure SQL and Cosmos DB <span class="accent">by hand</span></h1>
+    <p class="sub">The lake holds files. The apps that book clinic appointments need something else: a database that answers "is this slot free" in a blink, thousands of times a day. On Azure the two usual answers are Azure SQL, which keeps the bookings as rows in tables, and Cosmos DB, which keeps them as JSON documents spread across partitions. Tonight you build Brackenmoor's appointments both ways on your laptop, then measure what three different partition keys would do to the same 20,000 documents. One of them puts 45% of all the data in a single partition, and you will see exactly why.</p>
+    <div class="chip-row">
+      <span class="chip level">🟡 Core</span>
+      <span class="chip audience">Data engineers, analytics engineers, builders</span>
+      <span class="chip audience">Laptop + Azure free account</span>
+      <span class="chip time">45 min</span>
+    </div>
+    <div class="agenda">
+      <span class="a1" style="flex:1">0-3 · Welcome</span>
+      <span class="a2" style="flex:4">3-18 · Rows, documents, partition keys</span>
+      <span class="a3" style="flex:5">18-40 · Build-along: tables vs documents</span>
+      <span class="a4" style="flex:1">40-45 · Q&amp;A</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="section" id="intro">
+    <div class="section-kicker">
+      <span class="klabel">Part 0</span>
+      <h2>Where we start</h2>
+    </div>
+    <p class="lede">Brackenmoor Clinics is constructed: a regional network of outpatient clinics whose booking app writes appointments all day. In the platform plan those rows land in an Azure SQL database called <code>bm-appts</code>, and a newer team wants to try Cosmos DB for a patient-facing "my appointments" screen. Both are fine choices. What decides whether either works well is the shape of the data and the question asked of it most often, and tonight you test that with real code instead of opinions. Everything runs locally with DuckDB in the builder environment from session 1. The Azure side, creating the real database and the real container, is shown in boxes that say so.</p>
+
+    <div class="legend">
+      <span class="pill">🎫 Clear all three quiz questions to stamp your passport</span>
+      <span class="pill">Live = presented in the 45 minutes</span>
+      <span class="pill">Self-study = the full depth, after class</span>
+      <span class="pill">★ Build-along = you make the artifact</span>
+    </div>
+
+    <div class="callout win">
+      <p><strong>★ What you walk out with tonight.</strong> One script that holds 20,000 constructed appointments as two joined tables and as 20,000 JSON documents, a per-clinic no-show table from a real SQL join (North Street: 9,042 appointments, 16.9% no-show), and a measured answer to the partition key question: <code>/clinicId</code> makes 5 partitions with the largest holding 45.0% of the data, <code>/day</code> makes 30 with the largest at 3.5%, and <code>/patientRef</code> makes 7,343 with no single partition holding even a tenth of a percent.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-1">
+    <div class="section-kicker">
+      <span class="klabel">Part 1 · covers the same appointments as rows</span>
+      <h2>Rows for bookings</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">An appointment is a textbook transactional record: one booking, one clinic, one patient, one status that changes from booked to attended or no-show. A relational database stores it once, in a row, and keeps the clinic's details in a separate table that the row points to. Any question across them is a join, and the database guarantees that a booking is either fully written or not written at all.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 288" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The appointments table with columns appointment_id, clinic_id, patient_ref, day and status. Its first real row is 100000, moorside, P00502, 2026-11-01, attended, followed by 19,999 more constructed rows. It points to a clinics table with clinic_id and name, five rows. A JOIN and GROUP BY by clinic name produces no-show percentages from the real run: North Street 16.9, Harbour Road 16.6, Moorside 16.4, Riverside 16.6, Station Square 14.5.">
+        <defs>
+          <filter id="b4aSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="41" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b4aHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="b4aAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b4aH { font: 800 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b4aL { font: 600 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b4aS { font: 400 11px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+          .b4aA { font: 700 11px Inter, "Segoe UI", sans-serif; fill: #003E73; }
+          .b4aN { font: 400 12px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="b4aH" x="30" y="26">THE SAME BOOKINGS AS ROWS: TWO TABLES, ONE JOIN, ONE ANSWER PER CLINIC</text>
+
+        <g filter="url(#b4aSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="30" y="48" width="470" height="150" rx="8" transform="rotate(-0.3 265 123)" fill="#FFFFFF"/>
+          <rect x="34" y="52" width="462" height="24" rx="4" fill="#EFF6FC"/>
+          <rect x="40" y="102" width="450" height="64" rx="4" transform="rotate(0.3 265 134)" fill="url(#b4aHc)"/>
+          <path d="M90 200 L90 210"/>
+          <rect x="30" y="212" width="470" height="34" rx="8" transform="rotate(0.4 265 229)" fill="#E5FAFF"/>
+          <path d="M504 123 L519 123" marker-end="url(#b4aAr)"/>
+          <rect x="525" y="92" width="130" height="62" rx="8" transform="rotate(-1.5 590 123)" fill="#FFB900"/>
+          <path d="M659 123 L674 123" marker-end="url(#b4aAr)"/>
+          <rect x="680" y="48" width="170" height="200" rx="8" transform="rotate(0.6 765 148)" fill="#EFF6FC"/>
+        </g>
+
+        <text class="b4aL" x="42" y="68">appointment_id</text>
+        <text class="b4aL" x="152" y="68">clinic_id</text>
+        <text class="b4aL" x="250" y="68">patient_ref</text>
+        <text class="b4aL" x="340" y="68">day</text>
+        <text class="b4aL" x="430" y="68">status</text>
+        <text class="b4aS" x="42" y="93">100000</text>
+        <text class="b4aS" x="152" y="93">moorside</text>
+        <text class="b4aS" x="250" y="93">P00502</text>
+        <text class="b4aS" x="340" y="93">2026-11-01</text>
+        <text class="b4aS" x="430" y="93">attended</text>
+        <text class="b4aS" x="42" y="186">+ 19,999 more constructed rows, seed 1207</text>
+        <text class="b4aL" x="42" y="234">clinics · clinic_id, name · 5 rows · joined on clinic_id</text>
+
+        <text class="b4aL" x="537" y="118">JOIN clinics</text>
+        <text class="b4aL" x="537" y="136">GROUP BY name</text>
+
+        <text class="b4aL" x="692" y="72">no-show % by clinic</text>
+        <text class="b4aS" x="692" y="100">North Street 16.9%</text>
+        <text class="b4aS" x="692" y="124">Harbour Road 16.6%</text>
+        <text class="b4aS" x="692" y="148">Moorside 16.4%</text>
+        <text class="b4aS" x="692" y="172">Riverside 16.6%</text>
+        <text class="b4aS" x="692" y="196">Station Square 14.5%</text>
+        <text class="b4aA" x="692" y="228">real run, DuckDB 2.0.1</text>
+
+        <text class="b4aN" x="30" y="272">First row and results are from the real run of b4_tables_vs_docs.py; every row is constructed.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the clinic name lives once, in its own table, and the yellow join brings it back at query time</figcaption>
+    </figure>
+
+    <details class="card" open>
+      <summary><span class="mode live">Live</span>Rows for bookings<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>DP-900, Microsoft's data fundamentals exam, splits its skills into four domains, and two of them are tonight: relational data (20-25% of the exam) and non-relational data (15-20%). The DP-900 module Explore core data concepts names the kind of work a booking app does: "The work performed by transactional systems is often referred to as Online Transactional Processing (OLTP)". OLTP systems write small records constantly and must never half-write one, which is what the ACID guarantees that module explains are for.</p>
+        <p>The relational habit is to store each fact once. The clinic's name sits in <code>clinics</code>; each appointment carries only <code>clinic_id</code>. Rename a clinic and you change one row, not nine thousand. The price is that every question touching both tables is a join, which a relational engine is built to do well. Contrast that with analytical systems, which the same module calls "read-only (or read-mostly) systems that store vast volumes of historical data": that is the lake and Fabric, sessions 1 and 5. How to model the analytical side, star schemas and all, is learn-data-warehouse's ground (<a href="https://phoebefu6.github.io/learn-data-warehouse-with-phoebe/">learn-data-warehouse ↗</a>).</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Which Azure SQL option the code would run on<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The T-SQL in the build-along runs on any of the three members of the Azure SQL family. Azure SQL IaaS vs PaaS, Microsoft Learn, read 7 December 2026, lays them out:</p>
+        <ul>
+          <li><strong>Azure SQL Database</strong>, platform as a service, a single database Microsoft runs for you, up to 128 TB. This is the natural home for <code>bm-appts</code>: a new app, no server to patch.</li>
+          <li><strong>Azure SQL Managed Instance</strong>, also platform as a service, with "almost 100% feature parity" with SQL Server and marked "Best for most migrations", up to 16 TB. The choice when an existing on-premises SQL Server app moves over with its agent jobs and cross-database queries.</li>
+          <li><strong>SQL Server on Azure VMs</strong>, infrastructure as a service, with "100% SQL Server compatibility and operating system-level access", up to 256 TB. You patch it, you back it up, you own it.</li>
+        </ul>
+        <p>For Brackenmoor the decision is short: the booking app is new, so Azure SQL Database. The same page also lists SQL database in Fabric as a distinct offering; session 5 is where Fabric enters, and these pages do not compare the two.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The clinic rename that needed nine thousand updates.</strong> A team copied the clinic's full name into every booking record "to save a join". When North Street was renamed after a merger, a script had to rewrite every one of its bookings, and the letters printed during the hour it ran used both names. The story is a constructed composite. Copying data into each record is not wrong, documents do it on purpose in Part 2, but it is a choice with a cost you should be able to name before you make it.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-2">
+    <div class="section-kicker">
+      <span class="klabel">Part 2 · covers the same appointments as documents, and the partition key</span>
+      <h2>The key decides the spread</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">In Cosmos DB the same appointment is one JSON document, with the clinic's name copied in so a read needs no join. Every document in a container also carries a partition key value, and Cosmos DB groups all documents with the same value into one logical partition. That single choice, made when the container is created, decides how evenly the data and the work spread. The build-along measured three candidates on the same 20,000 documents.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="All 20,000 constructed documents, 3,067,536 bytes, drawn three times as a bar, once per partition key, with the largest logical partition highlighted. Partition key /clinicId gives 5 partitions and the largest, North Street, holds 1,380,301 bytes, 45.0% of all data: a hot partition. Partition key /day gives 30 partitions and the largest holds 108,890 bytes, 3.5%. Partition key /patientRef gives 7,343 partitions and the largest holds 1,533 bytes, 0.0% when rounded.">
+        <defs>
+          <filter id="b4bSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="47" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b4bHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="b4bAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b4bH { font: 800 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b4bL { font: 600 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b4bS { font: 400 11px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+          .b4bB { font: 800 11px Inter, "Segoe UI", sans-serif; fill: #7A4F00; }
+          .b4bA { font: 700 11px Inter, "Segoe UI", sans-serif; fill: #003E73; }
+          .b4bN { font: 400 12px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="b4bH" x="30" y="26">20,000 DOCUMENTS, THREE PARTITION KEYS: HOW MUCH LANDS IN THE LARGEST PARTITION</text>
+        <text class="b4bA" x="220" y="46">all documents, 3,067,536 bytes; highlight = the largest logical partition</text>
+
+        <g filter="url(#b4bSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="220" y="56" width="500" height="34" rx="4" transform="rotate(-0.3 470 73)" fill="url(#b4bHc)"/>
+          <rect x="222" y="58" width="225" height="30" rx="3" transform="rotate(-0.3 334 73)" fill="#FFB900"/>
+          <rect x="220" y="136" width="500" height="34" rx="4" transform="rotate(0.3 470 153)" fill="url(#b4bHc)"/>
+          <rect x="222" y="138" width="18" height="30" rx="3" fill="#50E6FF"/>
+          <rect x="220" y="216" width="500" height="34" rx="4" transform="rotate(-0.2 470 233)" fill="url(#b4bHc)"/>
+          <rect x="222" y="218" width="4" height="30" rx="1" fill="#50E6FF"/>
+        </g>
+
+        <text class="b4bL" x="30" y="70">/clinicId</text>
+        <text class="b4bS" x="30" y="86">5 partitions</text>
+        <text class="b4bL" x="236" y="78">North Street, 45.0%</text>
+        <text class="b4bL" x="740" y="70">hot partition</text>
+        <text class="b4bS" x="740" y="86">one key value</text>
+        <text class="b4bB" x="220" y="110">largest 1,380,301 bytes, 45.0% of all data</text>
+
+        <text class="b4bL" x="30" y="150">/day</text>
+        <text class="b4bS" x="30" y="166">30 partitions</text>
+        <text class="b4bS" x="740" y="150">even data,</text>
+        <text class="b4bS" x="740" y="166">but today is hot</text>
+        <text class="b4bS" x="220" y="190">largest 108,890 bytes, 3.5% of all data</text>
+
+        <text class="b4bL" x="30" y="230">/patientRef</text>
+        <text class="b4bS" x="30" y="246">7,343 partitions</text>
+        <text class="b4bS" x="740" y="230">high cardinality,</text>
+        <text class="b4bS" x="740" y="246">spreads evenly</text>
+        <text class="b4bS" x="220" y="270">largest 1,533 bytes, 0.0% of all data when rounded</text>
+
+        <text class="b4bN" x="30" y="292">Byte counts are the JSON sizes in the real run; Cosmos DB stores items in its own format.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the yellow block is one clinic's worth of documents that every write for North Street has to land in</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>The key decides the spread<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Cosmos DB partitioning, Microsoft Learn, read 7 December 2026, gives the two hard facts. First, "Each logical partition can store up to 20 GB of data." Second, the partition key of a container can't be changed after it is created; a different key means a new container and a copy of every item. The same page asks for a key with high cardinality that spreads request units evenly.</p>
+        <p>Now read the run. <code>/clinicId</code> has five possible values, so the data can never sit in more than five logical partitions, and North Street, the busiest clinic, holds 45.0% of everything. Its partition grows with every booking forever, toward the 20 GB ceiling, and every write for North Street lands there. <code>/day</code> is even on data, 3.5% at most, but think about the writes: everything booked for today goes to today's partition, so the load is hot even when the bytes are not. <code>/patientRef</code> gives 7,343 partitions and the largest is 1,533 bytes. The data, the reads and the writes all spread. On this data and for this app it is the best of the three, and Part 3 checks that against the question the app actually asks.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Request units in one line<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Cosmos DB charges work in request units, RU, a single currency for reads, writes and queries. The anchor from Request units in Azure Cosmos DB, Microsoft Learn, read 7 December 2026: "reading a single item by its ID and partition key uses one request unit. The item should be about 1 KB in size." The build-along's first document is under 200 bytes of JSON, so a point read of it by <code>id</code> plus <code>patientRef</code> is the cheapest operation the database offers. Everything else, queries, writes, cross-partition fan-outs, costs more than that one RU.</p>
+        <p>You pay for RU in one of three throughput modes the same page lists: provisioned throughput, set in increments of 100 RU/s; autoscale, which scales provisioned throughput with load; and serverless, billed for what you actually consume. Microsoft's partitioning page adds that one physical partition serves up to 10,000 RU/s and 50 GB, which is why a hot logical partition caps a container no matter how much throughput you buy. These pages quote no Cosmos DB prices; look them up for your region on the day you decide.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The clinic that filled one partition.</strong> A booking service used the clinic id as its partition key because every screen started with "pick a clinic". It worked in testing with five clinics and a week of data. In production the flagship clinic took nearly half of all bookings, its logical partition kept growing toward the 20 GB limit, and its morning rush throttled while the small clinics' partitions sat idle. The key could not be changed in place, so the fix was a new container and a full copy. The story is constructed; the 45.0% in the build-along is the same shape, measured.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-3">
+    <div class="section-kicker">
+      <span class="klabel">Part 3 · covers query shape: which key serves which query</span>
+      <h2>Pick the key from the top query</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">An even spread is half the answer. The other half is whether the question the app asks most can be answered from one partition. A query that names the partition key goes straight to one logical partition; a query that does not has to ask every partition and combine the answers. Same data, same query, very different amount of work.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 320" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The query all appointments for patient P00502 drawn against two containers. On the left, partitioned by /patientRef: the query goes to the single logical partition P00502 out of 7,343. On the right, partitioned by /clinicId: the same query does not name the key, so it fans out to all five partitions, north, harbour, moorside, riverside and station, and filters inside each.">
+        <defs>
+          <filter id="b4cSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="53" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b4cHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="b4cAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b4cH { font: 800 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b4cL { font: 600 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b4cS { font: 400 11px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+          .b4cB { font: 800 11px Inter, "Segoe UI", sans-serif; fill: #7A4F00; }
+          .b4cA { font: 700 11px Inter, "Segoe UI", sans-serif; fill: #003E73; }
+          .b4cN { font: 400 12px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="b4cH" x="30" y="26">ONE QUERY, TWO CONTAINERS: "EVERY APPOINTMENT FOR PATIENT P00502"</text>
+
+        <g filter="url(#b4cSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="30" y="40" width="400" height="244" rx="10" transform="rotate(-0.4 230 162)" fill="#FFFFFF"/>
+          <rect x="450" y="40" width="400" height="244" rx="10" transform="rotate(0.4 650 162)" fill="#EFF6FC"/>
+          <rect x="60" y="64" width="340" height="40" rx="6" transform="rotate(-0.8 230 84)" fill="#FFFFFF"/>
+          <rect x="480" y="64" width="340" height="40" rx="6" transform="rotate(0.8 650 84)" fill="#FFFFFF"/>
+          <rect x="56" y="170" width="64" height="40" rx="5" transform="rotate(-2 88 190)" fill="#FFFFFF"/>
+          <rect x="140" y="170" width="64" height="40" rx="5" transform="rotate(2 172 190)" fill="#FFB900"/>
+          <rect x="224" y="170" width="64" height="40" rx="5" transform="rotate(-1.5 256 190)" fill="#FFFFFF"/>
+          <rect x="336" y="170" width="64" height="40" rx="5" transform="rotate(1.8 368 190)" fill="#FFFFFF"/>
+          <path d="M172 110 L172 162" marker-end="url(#b4cAr)"/>
+          <rect x="470" y="170" width="70" height="40" rx="5" transform="rotate(-2 505 190)" fill="#E5FAFF"/>
+          <rect x="544" y="170" width="70" height="40" rx="5" transform="rotate(1.5 579 190)" fill="#E5FAFF"/>
+          <rect x="618" y="170" width="70" height="40" rx="5" transform="rotate(-1 653 190)" fill="#E5FAFF"/>
+          <rect x="692" y="170" width="70" height="40" rx="5" transform="rotate(2 727 190)" fill="#E5FAFF"/>
+          <rect x="766" y="170" width="70" height="40" rx="5" transform="rotate(-1.8 801 190)" fill="#E5FAFF"/>
+          <path d="M620 110 L512 162" marker-end="url(#b4cAr)"/>
+          <path d="M636 110 L582 162" marker-end="url(#b4cAr)"/>
+          <path d="M650 110 L652 162" marker-end="url(#b4cAr)"/>
+          <path d="M664 110 L722 162" marker-end="url(#b4cAr)"/>
+          <path d="M680 110 L792 162" marker-end="url(#b4cAr)"/>
+        </g>
+
+        <text class="b4cL" x="46" y="58">container keyed by /patientRef</text>
+        <text class="b4cS" x="76" y="89">WHERE c.patientRef = 'P00502'</text>
+        <text class="b4cL" x="172" y="195" text-anchor="middle">P00502</text>
+        <text class="b4cS" x="312" y="195" text-anchor="middle">...</text>
+        <text class="b4cB" x="56" y="236">one logical partition, named by the query</text>
+        <text class="b4cS" x="56" y="254">7,343 partitions; the other 7,342 are untouched</text>
+
+        <text class="b4cL" x="466" y="58">container keyed by /clinicId</text>
+        <text class="b4cS" x="496" y="89">WHERE c.patientRef = 'P00502'</text>
+        <text class="b4cS" x="505" y="195" text-anchor="middle">north</text>
+        <text class="b4cS" x="579" y="195" text-anchor="middle">harbour</text>
+        <text class="b4cS" x="653" y="195" text-anchor="middle">moorside</text>
+        <text class="b4cS" x="727" y="195" text-anchor="middle">riverside</text>
+        <text class="b4cS" x="801" y="195" text-anchor="middle">station</text>
+        <text class="b4cL" x="476" y="236">the key is not in the query: ask all 5</text>
+        <text class="b4cS" x="476" y="254">a patient books at any clinic, so each must look</text>
+
+        <text class="b4cN" x="30" y="308">The reverse holds too: "no-shows per clinic" fans out under /patientRef. Pick for the query asked most.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the yellow partition is the whole answer on the left; on the right the same answer is scattered across every clinic</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Pick the key from the top query<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Write down the one question the app asks most, then check which key it names. For the patient-facing screen it is "show me my appointments", which names the patient, so <code>/patientRef</code> sends it to one logical partition, and a single booking fetched by <code>id</code> plus <code>patientRef</code> is the one-RU point read from Part 2. Under <code>/clinicId</code> the same question does not name the key, so it fans out to every partition, and each one does work to find nothing or a little.</p>
+        <p>The clinic dashboard asks the opposite question, "no-shows per clinic this week", and that one fans out under <code>/patientRef</code>. This is where the two halves of tonight meet. A per-clinic aggregate over every booking is exactly what the SQL join in Part 1 did in one statement, and what the lake and Fabric do best. A common pattern is to let Cosmos DB serve the app's point reads and feed the analytical copy elsewhere; how that feed is designed is pipeline work, covered by learn-data-pipelines (<a href="https://phoebefu6.github.io/learn-data-pipelines-with-phoebe/">learn-data-pipelines ↗</a>). If one key cannot serve the top query, the partitioning page also describes hierarchical partition keys, up to three levels, as an option to read about before you reach for it.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Patient data in a partition key<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>A partition key value is not a hidden field. It travels with requests, it shows up in diagnostics and logs, and it is part of how every point read is addressed. So never use a patient's name, date of birth or any directly identifying number as the key. Brackenmoor's <code>patientRef</code> is a pseudonymous reference, <code>P00502</code>, that means nothing outside the clinic's own systems, and that is the shape to copy. This is a design habit, not a compliance claim: whether a given design is acceptable for patient data is for the data owner and their advisers to decide.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The perfect key for the wrong screen.</strong> A team chose a high-cardinality key, booking id, because it spread perfectly. Then the app's main screen, "my upcoming appointments", had to ask every partition for every patient on every page load, and the RU bill climbed with each new clinic. The data was even; the query was not served. The story is a constructed composite, and the habit it teaches is to write the top query next to the key in the design note before the container exists.</p>
+    </div>
+  </section>
+
+  <section class="section" id="demo-1">
+    <div class="section-kicker">
+      <span class="klabel">Build-along</span>
+      <h2>Tables vs documents, measured</h2>
+      <span class="tag demo">★ 22 min · everyone builds</span>
+    </div>
+    <p class="lede">Five steps: reuse the builder environment from session 1, then run one Python file in three parts. The script generates 20,000 constructed appointments from a fixed seed, loads them into two DuckDB tables with a primary and a foreign key and runs the per-clinic join, turns the same rows into 20,000 JSON documents, and measures what <code>/clinicId</code>, <code>/day</code> and <code>/patientRef</code> would do as partition keys. DuckDB stands in for Azure SQL because the SQL is the same shape; the output at the end is pasted from a real run of exactly this code. Creating the real Azure SQL database and Cosmos DB container follows, shown.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 276" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Bars of the real run's no-show rate per clinic, with appointment counts: North Street 9,042 appointments, 16.9%; Harbour Road 4,481, 16.6%; Moorside 2,730, 16.4%; Riverside 2,279, 16.6%; Station Square 1,468, 14.5%. North Street is highlighted: it has six times the bookings of Station Square at a similar rate.">
+        <defs>
+          <filter id="b4dSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="59" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b4dHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="b4dAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b4dH { font: 800 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b4dL { font: 600 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b4dS { font: 400 11px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+          .b4dB { font: 800 11px Inter, "Segoe UI", sans-serif; fill: #7A4F00; }
+          .b4dA { font: 700 11px Inter, "Segoe UI", sans-serif; fill: #003E73; }
+          .b4dN { font: 400 12px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="b4dH" x="30" y="26">NO-SHOW RATE PER CLINIC FROM THE SQL JOIN (REAL RUN, 20,000 CONSTRUCTED BOOKINGS)</text>
+
+        <g filter="url(#b4dSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="250" y="44" width="473" height="24" rx="4" transform="rotate(-0.4 486 56)" fill="#FFB900"/>
+          <rect x="250" y="80" width="465" height="24" rx="4" transform="rotate(0.3 482 92)" fill="#EFF6FC"/>
+          <rect x="250" y="116" width="459" height="24" rx="4" transform="rotate(-0.3 479 128)" fill="#EFF6FC"/>
+          <rect x="250" y="152" width="465" height="24" rx="4" transform="rotate(0.4 482 164)" fill="#EFF6FC"/>
+          <rect x="250" y="188" width="406" height="24" rx="4" transform="rotate(-0.3 453 200)" fill="#EFF6FC"/>
+          <path d="M250 224 L820 224"/>
+          <path d="M250 218 L250 230 M530 218 L530 230 M810 218 L810 230"/>
+        </g>
+
+        <text class="b4dL" x="30" y="61">North Street</text>
+        <text class="b4dS" x="236" y="61" text-anchor="end">9,042 appts</text>
+        <text class="b4dB" x="736" y="61">16.9% no-show</text>
+        <text class="b4dL" x="30" y="97">Harbour Road</text>
+        <text class="b4dS" x="236" y="97" text-anchor="end">4,481 appts</text>
+        <text class="b4dL" x="728" y="97">16.6%</text>
+        <text class="b4dL" x="30" y="133">Moorside</text>
+        <text class="b4dS" x="236" y="133" text-anchor="end">2,730 appts</text>
+        <text class="b4dL" x="722" y="133">16.4%</text>
+        <text class="b4dL" x="30" y="169">Riverside</text>
+        <text class="b4dS" x="236" y="169" text-anchor="end">2,279 appts</text>
+        <text class="b4dL" x="728" y="169">16.6%</text>
+        <text class="b4dL" x="30" y="205">Station Square</text>
+        <text class="b4dS" x="236" y="205" text-anchor="end">1,468 appts</text>
+        <text class="b4dL" x="669" y="205">14.5%</text>
+
+        <text class="b4dA" x="250" y="242" text-anchor="middle">0%</text>
+        <text class="b4dA" x="530" y="242" text-anchor="middle">10%</text>
+        <text class="b4dA" x="810" y="242" text-anchor="middle">20%</text>
+
+        <text class="b4dN" x="30" y="266">Similar rates, very different volumes: North Street's bookings are what made /clinicId a hot partition.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the rates barely move, the volumes do: the yellow bar is the clinic whose partition held 45.0% of the data</figcaption>
+    </figure>
+
+    <div class="steps">
+      <div class="step">
+        <p><strong>Reuse the builder environment.</strong> Builder session 1 set up a Python 3.11 virtual environment with every package the track needs, DuckDB 2.0.1 among them. Activate it in the folder you kept. If you are joining at this session, the two lines below are all tonight needs; nothing else is installed and no emulator runs.</p>
+        <div class="prompt-box good"><span class="label">★ Step 1 · setup (the environment from builder session 1, verified 7 December 2026, Python 3.11)</span>python -m venv .venv &amp;&amp; . .venv/bin/activate
+pip install duckdb==2.0.1</div>
+      </div>
+      <div class="step">
+        <p><strong>Generate the appointments.</strong> Save steps 2 to 4 as one file, <code>b4_tables_vs_docs.py</code>. Seed 1207 makes the 20,000 rows identical on every machine. The clinic weights are deliberate: North Street gets 46 bookings in every hundred, which is what a flagship clinic looks like and what Part 2 measures.</p>
+        <div class="prompt-box good"><span class="label">★ Step 2 · b4_tables_vs_docs.py, part 1 of 3</span># Builder session 4: the same Brackenmoor appointments as relational tables and as JSON documents.
+# Needs: pip install duckdb==2.0.1   Data: CONSTRUCTED, generated here with a fixed seed.
+import json, random, datetime as dt
+import duckdb
+
+rng = random.Random(1207)
+clinics = [("north", "North Street"), ("harbour", "Harbour Road"), ("moorside", "Moorside"), ("riverside", "Riverside"), ("station", "Station Square")]
+weights = [46, 22, 14, 11, 7]                       # north is by far the busiest clinic
+appts = []
+for i in range(20000):
+    c = rng.choices([c[0] for c in clinics], weights)[0]
+    day = dt.date(2026, 11, 1) + dt.timedelta(days=rng.randrange(30))
+    appts.append((100000 + i, c, f"P{rng.randrange(8000):05d}", day.isoformat(), rng.choice([10, 15, 20, 30]),
+                  rng.choice(["booked", "attended", "attended", "attended", "no_show", "cancelled"])))</div>
+      </div>
+      <div class="step">
+        <p><strong>Hold them as rows.</strong> Two tables, a primary key on each and a foreign key from appointments to clinics, exactly the shape <code>bm-appts</code> would have in Azure SQL Database. The query joins them and computes each clinic's no-show rate.</p>
+        <div class="prompt-box good"><span class="label">★ Step 3 · b4_tables_vs_docs.py, part 2 of 3</span># 1. relational: two tables and a join, the way Azure SQL Database would hold them
+con = duckdb.connect()
+con.execute("CREATE TABLE clinics (clinic_id VARCHAR PRIMARY KEY, name VARCHAR)")
+con.execute("CREATE TABLE appointments (appointment_id INTEGER PRIMARY KEY, clinic_id VARCHAR REFERENCES clinics, patient_ref VARCHAR, day DATE, slot_minutes INTEGER, status VARCHAR)")
+con.executemany("INSERT INTO clinics VALUES (?, ?)", clinics)
+con.executemany("INSERT INTO appointments VALUES (?, ?, ?, ?, ?, ?)", appts)
+print(con.execute("""SELECT c.name, count(*) AS appts, round(avg(CASE WHEN status = 'no_show' THEN 1 ELSE 0 END) * 100, 1) AS no_show_pct
+                     FROM appointments a JOIN clinics c USING (clinic_id) GROUP BY c.name ORDER BY appts DESC""").fetchall())</div>
+      </div>
+      <div class="step">
+        <p><strong>Hold them as documents, then measure three keys.</strong> Each appointment becomes one JSON item with the clinic's name copied in, so a read needs no join. Then, for each candidate key, the script groups the documents by its value, the way Cosmos DB groups them into logical partitions, and reports how many partitions there are and how large the biggest one is.</p>
+        <div class="prompt-box good"><span class="label">★ Step 4 · b4_tables_vs_docs.py, part 3 of 3</span># 2. documents: one JSON item per appointment, clinic name copied in (no join at read time)
+docs = [{"id": str(a[0]), "clinicId": a[1], "clinicName": dict(clinics)[a[1]], "patientRef": a[2], "day": a[3], "slotMinutes": a[4], "status": a[5]} for a in appts]
+print("one document:", json.dumps(docs[0]))
+size = sum(len(json.dumps(d).encode()) for d in docs)
+print("documents", len(docs), "total bytes", size)
+
+# 3. partition key candidates: how big is the largest logical partition, and how hot?
+for key in ["clinicId", "day", "patientRef"]:
+    parts = {}
+    for d in docs:
+        parts[d[key]] = parts.get(d[key], 0) + len(json.dumps(d).encode())
+    big = max(parts.values())
+    print(f"/{key:10s} partitions {len(parts):5d}  largest {big:&gt;9,d} bytes  share of all data {big / size * 100:5.1f}%")</div>
+      </div>
+      <div class="step">
+        <p><strong>Run it and compare with this real output.</strong> The first line is the join, one tuple per clinic: name, appointments, no-show percentage. Then the first document, the total JSON size, and one line per partition key. Every number on this page's figures comes from these lines. The run used DuckDB 2.0.1; the seed fixes the data, and the sizes come from Python's own json module.</p>
+        <div class="prompt-box good"><span class="label">★ Step 5 · python b4_tables_vs_docs.py (real output)</span>[('North Street', 9042, 16.9), ('Harbour Road', 4481, 16.6), ('Moorside', 2730, 16.4), ('Riverside', 2279, 16.6), ('Station Square', 1468, 14.5)]
+one document: {"id": "100000", "clinicId": "moorside", "clinicName": "Moorside", "patientRef": "P00502", "day": "2026-11-01", "slotMinutes": 20, "status": "attended"}
+documents 20000 total bytes 3067536
+/clinicId   partitions     5  largest 1,380,301 bytes  share of all data  45.0%
+/day        partitions    30  largest   108,890 bytes  share of all data   3.5%
+/patientRef partitions  7343  largest     1,533 bytes  share of all data   0.0%</div>
+      </div>
+    </div>
+
+    <div class="callout tip">
+      <p><strong>On a real subscription (optional).</strong> Shown, needs an Azure subscription: the boxes below create a real Azure SQL database and a real Cosmos DB container on your free account. Put them in a resource group of your own, here <code>rg-b4-sandbox</code>, not in Brackenmoor's constructed <code>rg-sql</code>, and delete the group when you are done. Server and account names are global, so replace <code>&lt;yours&gt;</code> with your initials. The SQL server below uses Microsoft Entra ID (formerly Azure Active Directory) sign-in only, so no password ever goes on a command line. For Cosmos DB the example uses serverless; the Cosmos DB free tier is the other route to try it cheaply. Neither is priced on these pages; check the current terms before you choose. Managing these as code is learn-terraform's ground (<a href="https://phoebefu6.github.io/learn-terraform-with-phoebe/">learn-terraform ↗</a>).</p>
+    </div>
+    <div class="prompt-box good"><span class="label">★ Shown, needs an Azure subscription · Azure SQL Database for bm-appts</span>az group create --name rg-b4-sandbox --location eastus
+az sql server create --name &lt;yours&gt;-bm-sql --resource-group rg-b4-sandbox --location eastus \
+  --enable-ad-only-auth --external-admin-principal-type User \
+  --external-admin-name &lt;your sign-in&gt; --external-admin-sid &lt;your object id&gt;
+az sql server firewall-rule create --resource-group rg-b4-sandbox --server &lt;yours&gt;-bm-sql \
+  --name my-laptop --start-ip-address &lt;your ip&gt; --end-ip-address &lt;your ip&gt;
+az sql db create --resource-group rg-b4-sandbox --server &lt;yours&gt;-bm-sql --name bm-appts
+
+-- b4_tables.sql, run with: sqlcmd -S &lt;yours&gt;-bm-sql.database.windows.net -d bm-appts -G -i b4_tables.sql
+CREATE TABLE clinics (clinic_id VARCHAR(20) PRIMARY KEY, name NVARCHAR(100));
+CREATE TABLE appointments (appointment_id INT PRIMARY KEY, clinic_id VARCHAR(20) REFERENCES clinics,
+  patient_ref VARCHAR(10), day DATE, slot_minutes INT, status VARCHAR(12));
+-- load the same constructed rows, then:
+SELECT c.name, COUNT(*) AS appts,
+       ROUND(AVG(CASE WHEN a.status = 'no_show' THEN 1.0 ELSE 0 END) * 100, 1) AS no_show_pct
+FROM appointments a JOIN clinics c ON c.clinic_id = a.clinic_id
+GROUP BY c.name ORDER BY appts DESC;</div>
+    <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · the shape of the replies</span>Each az command prints a JSON document for the resource it made: the server with its fully qualified domain name ending in database.windows.net and an Entra-only administrator block, the firewall rule with your address, and the database with its name, status and service objective. The SELECT returns five rows with the columns name, appts and no_show_pct. If you load the same seed-1207 rows, the counts are the ones in step 5; T-SQL may show a different number of decimal places.</div>
+
+    <div class="prompt-box good"><span class="label">★ Shown, needs an Azure subscription · a Cosmos DB container keyed by /patientRef</span>az cosmosdb create --name &lt;yours&gt;-bm-docs --resource-group rg-b4-sandbox --capabilities EnableServerless
+az cosmosdb sql database create --account-name &lt;yours&gt;-bm-docs --resource-group rg-b4-sandbox --name clinic
+az cosmosdb sql container create --account-name &lt;yours&gt;-bm-docs --resource-group rg-b4-sandbox \
+  --database-name clinic --name appointments --partition-key-path /patientRef
+
+# when you are finished with both
+az group delete --name rg-b4-sandbox</div>
+    <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · the shape of the replies</span>The account create takes a few minutes and returns a JSON document with the account's document endpoint and its capabilities list naming EnableServerless. The container create returns a resource block whose partitionKey section lists the path /patientRef. Load the build-along's documents with the azure-cosmos SDK and each response carries a request charge header: that is where you read the RU cost of a point read against Part 2's one-RU anchor.</div>
+
+    <div class="prompt-box bad"><span class="label">✗ The key that looks natural and caps the container</span>az cosmosdb sql container create ... --partition-key-path /clinicId
+# 5 possible values, the largest held 45.0% of the data in the real run,
+# and it can't be changed later without a new container and a full copy</div>
+  </section>
+
+  <section class="section" id="exercise">
+    <div class="section-kicker">
+      <span class="klabel">Homework</span>
+      <h2>Before session 5</h2>
+      <span class="tag exercise">30 min</span>
+    </div>
+    <ol>
+      <li><strong>Measure a fourth key.</strong> Add <code>"status"</code> to the list in step 4 and rerun. How many partitions, how large is the biggest, and what would every "booked" write do to it?</li>
+      <li><strong>Make a clinic grow.</strong> Change the weights to <code>[70, 10, 8, 7, 5]</code> and rerun. Note how the <code>/clinicId</code> share moves and whether <code>/patientRef</code> notices at all. Write one sentence on why.</li>
+      <li><strong>Write the design note.</strong> For Brackenmoor's patient screen: the top query, the key you would pick, the second query it does not serve, and where that second query should be answered instead. Keep it to five lines.</li>
+      <li><strong>Get the Fabric trial ready.</strong> Session 5 builds a lakehouse in the Microsoft Fabric trial. Check that your work account can start it, but wait to start it until the session, so the trial runs while you use it.</li>
+    </ol>
+  </section>
+
+  <section class="section" id="quiz">
+    <div class="section-kicker">
+      <span class="klabel">Check yourself</span>
+      <h2>Three questions</h2>
+    </div>
+    <p>Clear all three and builder session 4 gets stamped in your passport.</p>
+
+    <div class="quiz-q" data-answer="2">
+      <p class="qtext">1 · In the build-along, which partition key put the largest share of the data into one logical partition?</p>
+      <button class="qopt" type="button">A · /patientRef, because it has the most partitions</button>
+      <button class="qopt" type="button">B · /day, because today's bookings pile up</button>
+      <button class="qopt" type="button">C · /clinicId: 5 partitions, and North Street's held 45.0% of all data</button>
+      <button class="qopt" type="button">D · None, Cosmos DB spreads data evenly whatever the key</button>
+      <p class="qwhy">Five possible values can never make more than five logical partitions, and one busy clinic dominates. /day peaked at 3.5% and /patientRef at 1,533 bytes.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="0">
+      <p class="qtext">2 · How much data can one Cosmos DB logical partition store?</p>
+      <button class="qopt" type="button">A · Up to 20 GB, and the partition key can't be changed later</button>
+      <button class="qopt" type="button">B · Unlimited, it grows with the container</button>
+      <button class="qopt" type="button">C · Up to 128 TB</button>
+      <button class="qopt" type="button">D · Up to 1 KB per item and no limit per partition</button>
+      <p class="qwhy">Microsoft's partitioning page: "Each logical partition can store up to 20 GB of data." 128 TB is Azure SQL Database's limit, a different product.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="3">
+      <p class="qtext">3 · What does reading one item of about 1 KB by its id and partition key cost?</p>
+      <button class="qopt" type="button">A · 100 RU, the provisioning step</button>
+      <button class="qopt" type="button">B · Nothing on serverless</button>
+      <button class="qopt" type="button">C · One RU per partition in the container</button>
+      <button class="qopt" type="button">D · One request unit</button>
+      <p class="qwhy">The point read is Cosmos DB's anchor operation. 100 RU/s is the step size for provisioned throughput, not the price of a read.</p>
+    </div>
+
+    <p class="quiz-score"></p>
+  </section>
+
+  <section class="section" id="official">
+    <div class="section-kicker">
+      <span class="klabel">Sources covered</span>
+      <h2>What this session teaches, and where it came from</h2>
+    </div>
+    <div class="covered">
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">OLTP and analytical systems; DP-900 relational and non-relational domains</span><span class="note">Explore core data concepts (DP-900 module) and the DP-900 study guide, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Azure SQL Database, Managed Instance, SQL Server on Azure VMs, and their size limits</span><span class="note">Azure SQL IaaS vs PaaS, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Cosmos DB partitioning: 20 GB per logical partition, key can't be changed, high cardinality, hierarchical keys</span><span class="note">Cosmos DB partitioning, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Request units: one RU point read, provisioned in 100 RU/s steps, autoscale, serverless</span><span class="note">Request units in Azure Cosmos DB, Microsoft Learn, read 7 December 2026; no prices quoted</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">The build-along output</span><span class="note">Real run, DuckDB 2.0.1, 20,000 constructed appointments, seed 1207</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">Azure SQL and Cosmos DB create and query on Azure</span><span class="note">Shown, needs an Azure subscription; not run here, expected outputs described by shape only</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">Brackenmoor Clinics, its appointments and the four stories</span><span class="note">Constructed</span></div>
+    </div>
+    <p class="mono" style="margin-top:14px">Every fact on this page, and its verification tier, is recorded in the course's source map.</p>
+  </section>
+
+  <section class="cheat" id="cheatsheet">
+    <h3>Builder session 4 cheat sheet <span>· pin this</span></h3>
+    <div class="grid-2">
+      <div class="cheat-item"><b>Rows</b><span>Store each fact once, join at query time. Right for transactional bookings that must never half-write.</span></div>
+      <div class="cheat-item"><b>Azure SQL</b><span>SQL Database up to 128 TB for new apps; Managed Instance up to 16 TB for migrations; SQL Server on VMs up to 256 TB.</span></div>
+      <div class="cheat-item"><b>Documents</b><span>One JSON item per record, related data copied in, so a read needs no join.</span></div>
+      <div class="cheat-item"><b>Partition key</b><span>Up to 20 GB per logical partition. Can't be changed. High cardinality, even load.</span></div>
+      <div class="cheat-item"><b>Request units</b><span>A 1 KB point read by id and key = 1 RU. Provisioned in 100 RU/s steps, autoscale, or serverless.</span></div>
+      <div class="cheat-item"><b>Top query</b><span>Pick the key the most frequent query names. The rest fans out, or belongs in the lake.</span></div>
+    </div>
+  </section>
+
+  <div class="callout next">
+    <span class="nx-pill">Next session</span>
+    <p>The per-clinic question that fanned out tonight belongs somewhere built for it. Builder session 5 starts the Microsoft Fabric trial, and lands Brackenmoor's appointments in a lakehouse, where the per-clinic questions are what the platform is built for.</p>
+  </div>
+
+  <footer class="pagefoot">
+    <span>Builder session 4 of 8 · learn-azure-with-phoebe · by Phoebe Fu &nbsp;·&nbsp; 📚 <a href="https://phoebefu6.github.io/learn-with-phoebe/">Learn with Phoebe ↗</a></span>
+    <span><a href="b3-managed-identities-and-key-vault.html">← Prev: Managed identities and Key Vault</a> &nbsp;·&nbsp; <a href="b5-a-fabric-lakehouse-in-the-trial.html">Next: A Fabric lakehouse in the trial →</a></span>
+  </footer>
+
+</main>
+
+<script src="../assets/app.js?v=3"></script>
+</body>
+</html>

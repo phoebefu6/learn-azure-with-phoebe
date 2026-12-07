@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- social:start -->
+<meta name="description" content="Builder session 7 of 8. Microsoft Foundry as a platform for a data team: where a model deployment sits, which deployment type keeps prompts inside a data zone, what the default content filters do, and how an app calls the model with its own identity and no key, with the real output of a role check.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Learn with Phoebe">
+<meta property="og:title" content="Microsoft Foundry for data teams - learn azure with phoebe">
+<meta property="og:description" content="Builder session 7 of 8. Deployment types and residency, default content filters, and keyless calls with Cognitive Services OpenAI User, checked against a real role resolver before any API call.">
+<meta property="og:url" content="https://phoebefu6.github.io/learn-azure-with-phoebe/courses/b7-microsoft-foundry-for-data-teams.html">
+<meta property="og:image" content="https://phoebefu6.github.io/learn-azure-with-phoebe/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Microsoft Foundry for data teams - learn azure with phoebe">
+<meta name="twitter:description" content="Builder session 7 of 8. Foundry as a platform, deployment types and residency, content filters, and keyless calls with the app's own identity.">
+<meta name="twitter:image" content="https://phoebefu6.github.io/learn-azure-with-phoebe/assets/og-cover.png">
+<!-- social:end -->
+<title>Builder session 7 · Microsoft Foundry for data teams - learn azure with phoebe</title>
+<link rel="stylesheet" href="../assets/style.css?v=6">
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="wrap">
+    <span class="crumb"><a href="../index.html">learn-azure-with-phoebe</a> / Builder session 7 of 8</span>
+    <button class="btn" id="toggle-all" type="button">Expand all</button>
+    <button class="btn primary" id="zoom-toggle" type="button">Projector zoom: off</button>
+  </div>
+</div>
+
+<header class="masthead">
+  <div class="wrap">
+    <div class="eyebrow">Learn Azure with Phoebe · Builder track · Session 7 of 8</div>
+    <h1>Microsoft Foundry for <span class="accent">data teams</span></h1>
+    <p class="sub">A data team rarely trains the model. What it does own is everything around the model: which deployment the app calls, where the prompts are processed, what the default filters let through, and which identity is allowed to make the call at all. Tonight you see Microsoft Foundry (formerly Azure AI Foundry) as the platform those decisions live on, pick a deployment type against a residency rule, and check, with a real run of the role resolver from these pages, exactly who at Brackenmoor may call the clinic-letter model before a single request goes out.</p>
+    <div class="chip-row">
+      <span class="chip level">🟠 Applied</span>
+      <span class="chip audience">Data engineers, analytics engineers, builders</span>
+      <span class="chip audience">Laptop + Azure free account</span>
+      <span class="chip time">45 min</span>
+    </div>
+    <div class="agenda">
+      <span class="a1" style="flex:1">0-3 · Welcome</span>
+      <span class="a2" style="flex:4">3-18 · Foundry, deployment types, keyless calls</span>
+      <span class="a3" style="flex:5">18-40 · Build-along: who may call bm-aoai</span>
+      <span class="a4" style="flex:1">40-45 · Q&amp;A</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="section" id="intro">
+    <div class="section-kicker">
+      <span class="klabel">Part 0</span>
+      <h2>Where we start</h2>
+    </div>
+    <p class="lede">Brackenmoor Clinics, the constructed network of outpatient clinics these pages follow, has a small AI team that wants clinic-letter summaries. The pieces already exist from earlier sessions: the Azure OpenAI resource <code>bm-aoai</code> in <code>rg-ai</code>, with one model deployment called <code>letters-gpt</code>, and the letter-summary app, which runs as the system-assigned managed identity <code>mi-letters</code> you met in builder session 3. Clinic letters are sensitive patient data, so the questions tonight are not about prompts or clever outputs. They are the questions a data team gets asked by its data owner: where does this text go, what stops harmful content, and who exactly can send it.</p>
+
+    <div class="legend">
+      <span class="pill">🎫 Clear all three quiz questions to stamp your passport</span>
+      <span class="pill">Live = presented in the 45 minutes</span>
+      <span class="pill">Self-study = the full depth, after class</span>
+      <span class="pill">★ Build-along = you make the artifact</span>
+    </div>
+
+    <div class="callout win">
+      <p><strong>★ What you walk out with tonight.</strong> A one-page answer for Brackenmoor's data owner: which deployment type fits an EU-only processing rule and which does not, what the default content filters block, and a role check, run on your laptop, showing that <code>mi-letters</code> and kofi may call the model, lena may not, and amara can list the account keys but cannot call the model with her Entra ID sign-in. Plus the keyless call you would make on a real subscription, shown line by line.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-1">
+    <div class="section-kicker">
+      <span class="klabel">Part 1 · covers Foundry as the platform</span>
+      <h2>A platform around a model deployment</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">What is Microsoft Foundry, the Microsoft Learn page, describes a platform that offers "more than 10,000 models from Microsoft, OpenAI, Anthropic, Meta, and others". For a data team, that number matters less than the shape around it. You do not call a catalogue: you call a deployment, a named, configured instance of one model on one resource, and every decision tonight, residency, filters, roles, attaches to that deployment or to the resource above it.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Microsoft Foundry drawn as one resource with projects. Inside it, a model catalogue of more than 10,000 models from Microsoft, OpenAI, Anthropic, Meta and others feeds one model deployment, letters-gpt on bm-aoai in rg-ai, which is highlighted. Foundry Tools, formerly Azure AI Services, sit beside them. Outside on the left, the constructed letter-summary app running as mi-letters calls letters-gpt with its own Entra ID token. A box underneath says what a data team owns here: which deployment, where it runs and who may call it.">
+        <defs>
+          <filter id="b7aSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="71" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b7aHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="b7aAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b7aH { font: 800 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b7aL { font: 600 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b7aS { font: 400 11px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+          .b7aA { font: 700 11px Inter, "Segoe UI", sans-serif; fill: #003E73; }
+          .b7aN { font: 400 12px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="b7aH" x="30" y="26">MICROSOFT FOUNDRY AS A PLATFORM, AND WHERE BRACKENMOOR'S DEPLOYMENT SITS</text>
+
+        <g filter="url(#b7aSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="200" y="44" width="650" height="220" rx="10" transform="rotate(0.3 525 154)" fill="#EFF6FC"/>
+          <rect x="220" y="82" width="200" height="84" rx="8" transform="rotate(-1.2 320 124)" fill="#FFB900"/>
+          <rect x="450" y="82" width="195" height="84" rx="8" transform="rotate(0.8 547 124)" fill="#E5FAFF"/>
+          <rect x="670" y="82" width="165" height="84" rx="8" transform="rotate(-0.8 752 124)" fill="#FFFFFF"/>
+          <rect x="220" y="186" width="615" height="60" rx="8" transform="rotate(-0.3 527 216)" fill="#FFFFFF"/>
+          <rect x="30" y="92" width="150" height="64" rx="8" transform="rotate(-1.5 105 124)" fill="#FFFFFF"/>
+          <path d="M446 124 L426 124" marker-end="url(#b7aAr)"/>
+          <path d="M184 124 L214 124" marker-end="url(#b7aAr)"/>
+        </g>
+
+        <text class="b7aL" x="216" y="66">Microsoft Foundry (formerly Azure AI Foundry) · one resource, with projects</text>
+
+        <text class="b7aL" x="234" y="106">letters-gpt</text>
+        <text class="b7aL" x="234" y="124">model deployment</text>
+        <text class="b7aL" x="234" y="142">on bm-aoai (rg-ai)</text>
+
+        <text class="b7aL" x="464" y="106">Model catalogue</text>
+        <text class="b7aS" x="464" y="124">more than 10,000 models</text>
+        <text class="b7aS" x="464" y="140">Microsoft, OpenAI,</text>
+        <text class="b7aS" x="464" y="156">Anthropic, Meta, others</text>
+
+        <text class="b7aL" x="684" y="106">Foundry Tools</text>
+        <text class="b7aS" x="684" y="124">formerly Azure AI</text>
+        <text class="b7aS" x="684" y="140">Services</text>
+
+        <text class="b7aL" x="236" y="210">What a data team owns here: which deployment, where it runs, who may call it</text>
+        <text class="b7aS" x="236" y="230">Parts 2 and 3 tonight; the serving stack under the model is not yours to run</text>
+
+        <text class="b7aL" x="42" y="118">letter-summary app</text>
+        <text class="b7aS" x="42" y="136">identity mi-letters</text>
+        <text class="b7aS" x="30" y="182">calls letters-gpt with</text>
+        <text class="b7aS" x="30" y="198">its own Entra ID token</text>
+        <text class="b7aA" x="30" y="232">deploy one model,</text>
+        <text class="b7aA" x="30" y="248">call the deployment</text>
+
+        <text class="b7aN" x="30" y="288">Names are constructed for Brackenmoor; 10,000+ models and the renames: What is Microsoft Foundry, read 7 Dec 2026.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the yellow box is what the app actually calls: one named deployment, not the catalogue</figcaption>
+    </figure>
+
+    <details class="card" open>
+      <summary><span class="mode live">Live</span>What the rename changed and what it did not<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>What is Microsoft Foundry carries a brand table, and it is worth reading once because search results still mix every generation of name. Microsoft Foundry (formerly Azure AI Foundry) is the current name, and before that the product was Azure AI Studio. Azure AI Services are now Foundry Tools, the prebuilt capabilities such as speech and document understanding. The older hub-based portal is now called Foundry (classic), beside a new Foundry portal. The same table lists two engineering changes: the Assistants API gives way to the Responses API, and the monthly <code>api-version</code> parameter gives way to stable <code>/openai/v1/</code> routes. And the old trio of a hub, an Azure OpenAI resource and an AI Services resource becomes a single Foundry resource with projects. The page does not state when the rename happened; it is reported as November 2025.</p>
+        <p>What did not change is the part a data team leans on. The resource is still an Azure resource, governed by the same Azure role-based access control you evaluated in builder session 2. The built-in roles still carry the old family name, Cognitive Services OpenAI User and Cognitive Services OpenAI Contributor, and their operations still start with <code>Microsoft.CognitiveServices/accounts</code>. So when a colleague's runbook says "Azure OpenAI" and the portal says "Foundry", they are usually describing the same <code>bm-aoai</code>. Model serving infrastructure itself, GPUs, batching and latency, is learn-ai-infra's ground (<a href="https://phoebefu6.github.io/learn-ai-infra-with-phoebe/">learn-ai-infra ↗</a>).</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Where AI-901 fits<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>If you are planning a certification, check the date first. AI-900 Azure AI Fundamentals was retired on 30 June 2026, and its study guide now carries that banner. The successor is AI-901, Microsoft Azure AI Fundamentals, with skills measured as of April 15, 2026: identify AI concepts and capabilities, 40 to 45 percent, and implement AI solutions by using Microsoft Foundry, 55 to 60 percent. It expects Python, and its guide names services such as Azure Speech in Foundry Tools and Azure Content Understanding in Foundry Tools. AI-900 certifications already earned are reported to stay valid.</p>
+        <p>Tonight maps onto a slice of that larger Foundry domain: deployments, deployment types, safety defaults and keyless access. It is not a full exam preparation, and the line-up moves quickly, so re-read the AI-901 study guide on Microsoft Learn before you book anything.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The runbook that pointed at three products.</strong> A team inherited a wiki page written in three eras: "create an Azure AI Studio hub", "open the AI Foundry portal", "deploy in Azure OpenAI". A new engineer spent a morning convinced these were three resources to create, and opened tickets for two of them. They were one resource seen through successive names. The story is a constructed composite; the fix is cheap, a line at the top of the runbook naming the resource, its current product name and the date the page was last checked.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-2">
+    <div class="section-kicker">
+      <span class="klabel">Part 2 · covers deployment types and residency</span>
+      <h2>Where the prompt is processed is a per-deployment choice</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">When you create a deployment you also choose its type, and the type decides where the prompts may be processed. Deployment types, the Microsoft Learn page, separates two things that people blur: where data is stored at rest, which stays put whatever you choose, and where inference may run, which widens from one geography, to a data zone, to any Azure region.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 352" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three nested rings for where prompts may be processed. The outer ring, Global, is any Azure region. The middle ring, Data Zone, is inside the Microsoft-specified data zone: US, EU or APAC. The inner ring, Standard, is within the customer-specified Azure geography. At the centre, highlighted, data at rest stays in the geography for every type. On the right, three matching rows: Global Standard, processed in any Azure region, where Microsoft says to start; Data Zone Standard, only inside the data zone; Standard, within the customer-specified geography.">
+        <defs>
+          <filter id="b7bSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="73" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b7bHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="b7bAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b7bH { font: 800 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b7bL { font: 600 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b7bS { font: 400 11px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+          .b7bA { font: 700 11px Inter, "Segoe UI", sans-serif; fill: #003E73; }
+          .b7bN { font: 400 12px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="b7bH" x="30" y="26">THREE RINGS: WHERE A PROMPT MAY BE PROCESSED, BY DEPLOYMENT TYPE</text>
+
+        <g filter="url(#b7bSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <ellipse cx="300" cy="185" rx="265" ry="135" transform="rotate(-0.5 300 185)" fill="#FFFFFF"/>
+          <ellipse cx="300" cy="185" rx="190" ry="98" transform="rotate(0.6 300 185)" fill="#E5FAFF"/>
+          <ellipse cx="300" cy="185" rx="140" ry="62" transform="rotate(-0.4 300 185)" fill="#EFF6FC"/>
+          <rect x="245" y="165" width="110" height="40" rx="6" transform="rotate(-1.5 300 185)" fill="#FFB900"/>
+          <rect x="600" y="84" width="250" height="64" rx="8" transform="rotate(-0.6 725 116)" fill="#FFFFFF"/>
+          <rect x="600" y="156" width="250" height="64" rx="8" transform="rotate(0.5 725 188)" fill="#E5FAFF"/>
+          <rect x="600" y="228" width="250" height="64" rx="8" transform="rotate(-0.4 725 260)" fill="#EFF6FC"/>
+        </g>
+
+        <text class="b7bL" x="300" y="72" text-anchor="middle">Global · any Azure region</text>
+        <text class="b7bL" x="300" y="114" text-anchor="middle">Data Zone · US, EU or APAC</text>
+        <text class="b7bL" x="300" y="182" text-anchor="middle">data at rest</text>
+        <text class="b7bL" x="300" y="198" text-anchor="middle">stays put</text>
+        <text class="b7bL" x="300" y="232" text-anchor="middle">Standard · your geography</text>
+
+        <text class="b7bA" x="600" y="70">WHERE INFERENCE MAY RUN</text>
+        <text class="b7bL" x="614" y="104">Global Standard</text>
+        <text class="b7bS" x="614" y="122">processed in any Azure region</text>
+        <text class="b7bS" x="614" y="138">"start with Global Standard"</text>
+        <text class="b7bL" x="614" y="176">Data Zone Standard</text>
+        <text class="b7bS" x="614" y="194">only inside the data zone</text>
+        <text class="b7bS" x="614" y="210">US, EU or APAC</text>
+        <text class="b7bL" x="614" y="248">Standard</text>
+        <text class="b7bS" x="614" y="266">within the customer-specified</text>
+        <text class="b7bS" x="614" y="282">Azure geography</text>
+
+        <text class="b7bN" x="30" y="342">At rest the data stays in the geography for every type (Deployment types, Microsoft Learn, read 7 Dec 2026).</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the yellow core never moves; the deployment type only decides how far the processing ring reaches</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Residency is chosen per deployment<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Deployment types groups the choices into standard, pay per token; provisioned, reserved capacity; batch, discounted and asynchronous; and a Developer type for evaluating fine-tuned models. Each comes in up to three reaches. The page's own words: "Data stored at rest remains in the designated Azure geography." Global types "May be processed in any Azure region". Data Zone types process "only within the Microsoft-specified data zone (US, EU, or Asia Pacific (APAC))". Standard and Regional Provisioned keep processing "within the customer-specified Azure geography". The SKU names follow the same pattern: <code>GlobalStandard</code>, <code>DataZoneStandard</code>, <code>Standard</code>, and their provisioned and batch siblings.</p>
+        <p>Microsoft's default advice is "For most workloads, start with Global Standard", and for many workloads it is the right start. It is not a residency decision, though, and that is the trap. If Brackenmoor's data owner rules that clinic letters may only be processed inside the EU, Global Standard does not fit, while Data Zone Standard in the EU zone or Standard in an EU geography does. Batch is the other lever worth knowing: the page puts it at 50% less than Global Standard, with a 24-hour target turnaround, which suits a nightly summary run and does not suit a clinician waiting at a screen. Because the type belongs to the deployment, one resource can hold an interactive deployment and a batch one side by side.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Content filters by default<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Every Azure OpenAI deployment gets a content filter unless someone changes it. Content filtering, Microsoft Learn, lists four core harm categories, hate, sexual, violence and self-harm, each scored at severity levels safe, low, medium and high; "safe" is annotated but not filtered. Default safety policies says that "the default Medium blocking level blocks content classified at medium or high severity" for those four. User prompt attack detection is on by default; document attack detection is off by default.</p>
+        <p>What your code sees matters more than the categories. A filtered prompt comes back as an HTTP 400 error, so the call fails before any completion exists. A filtered completion comes back with <code>finish_reason</code> set to <code>content_filter</code>, so the call succeeds and your pipeline has to look. A batch job that only checks for exceptions will quietly store filtered replies as if they were summaries. Turning filters down or off needs Microsoft's approval through a modified content filters form.</p>
+        <p>One honest line for Brackenmoor: clinic letters are sensitive patient data, and the deployment type and the filter settings are decisions for the data owner and whoever advises them, written down before the first letter is sent. These pages make no compliance claim for any option.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The default that nobody chose.</strong> A team followed the quickstart, accepted Global Standard because the page said to start there, and shipped a pilot that summarised support emails. Months later a privacy review asked where the text was processed, and the honest answer was "any Azure region". Nothing had leaked; the data at rest had stayed put. But the team had to redeploy as Data Zone Standard and re-run its tests before the pilot could continue. The story is a constructed composite; the lesson is to record the deployment type, and the reason for it, next to the deployment name on day one.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-3">
+    <div class="section-kicker">
+      <span class="klabel">Part 3 · covers keyless calls and the roles</span>
+      <h2>Call the model as the app, not with a key</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">An Azure OpenAI resource can be called two ways: with an account key, a shared secret anyone holding it can use, or with a Microsoft Entra ID token for a named identity. The second is the keyless pattern, and it turns "who may call the model" into an ordinary role assignment you can read, audit and revoke. It also introduces a split that surprises almost everyone the first time: the role that shows you the keys is not the role that lets you call the model with Entra ID.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two principals and bm-aoai. Top row: mi-letters, a system-assigned managed identity, gets an Entra ID token for the scope cognitiveservices.azure.com/.default and presents it to bm-aoai, deployment letters-gpt, where its role Cognitive Services OpenAI User allows chat completions; that role can call with Entra ID but cannot view keys or create deployments. Bottom row: amara, with Contributor inherited from platform-admins, can list the account keys on the control plane, but calling chat completions with Entra ID is not granted because none of her roles carries a data action.">
+        <defs>
+          <filter id="b7cSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="79" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b7cHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="b7cAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b7cH { font: 800 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b7cL { font: 600 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b7cS { font: 400 11px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+          .b7cA { font: 700 11px Inter, "Segoe UI", sans-serif; fill: #003E73; }
+          .b7cN { font: 400 12px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="b7cH" x="30" y="26">ONE RESOURCE, TWO PRINCIPALS: A DATA ROLE CALLS THE MODEL, A CONTROL ROLE SEES KEYS</text>
+
+        <g filter="url(#b7cSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="30" y="60" width="170" height="64" rx="8" transform="rotate(-1.2 115 92)" fill="#FFFFFF"/>
+          <rect x="250" y="60" width="200" height="64" rx="8" transform="rotate(1 350 92)" fill="#E5FAFF"/>
+          <rect x="500" y="48" width="350" height="128" rx="10" transform="rotate(0.3 675 112)" fill="#EFF6FC"/>
+          <rect x="516" y="82" width="318" height="46" rx="6" transform="rotate(-0.6 675 105)" fill="#FFB900"/>
+          <path d="M202 92 L244 92" marker-end="url(#b7cAr)"/>
+          <path d="M452 92 L494 92" marker-end="url(#b7cAr)"/>
+          <rect x="30" y="200" width="170" height="64" rx="8" transform="rotate(1.2 115 232)" fill="#FFFFFF"/>
+          <rect x="250" y="200" width="200" height="64" rx="8" transform="rotate(-0.8 350 232)" fill="#FFFFFF"/>
+          <rect x="500" y="200" width="350" height="64" rx="8" transform="rotate(0.5 675 232)" fill="#FEF2F2" stroke="#991B1B"/>
+          <path d="M202 232 L244 232" marker-end="url(#b7cAr)"/>
+          <path d="M115 268 L115 290 L675 290 L675 272" marker-end="url(#b7cAr)"/>
+        </g>
+
+        <text class="b7cL" x="44" y="86">mi-letters</text>
+        <text class="b7cS" x="44" y="104">system-assigned</text>
+        <text class="b7cS" x="44" y="118">managed identity</text>
+
+        <text class="b7cL" x="264" y="84">Entra ID token</text>
+        <text class="b7cS" x="264" y="102">scope: cognitiveservices</text>
+        <text class="b7cS" x="264" y="118">.azure.com/.default</text>
+
+        <text class="b7cL" x="516" y="70">bm-aoai · deployment letters-gpt</text>
+        <text class="b7cL" x="530" y="100">role: Cognitive Services OpenAI User</text>
+        <text class="b7cL" x="530" y="118">chat completions: allow</text>
+        <text class="b7cS" x="516" y="150">can call with Entra ID; cannot view keys</text>
+        <text class="b7cS" x="516" y="166">or create deployments</text>
+
+        <text class="b7cL" x="44" y="226">amara</text>
+        <text class="b7cS" x="44" y="244">Contributor, inherited</text>
+        <text class="b7cS" x="44" y="258">from platform-admins</text>
+
+        <text class="b7cL" x="264" y="224">list account keys</text>
+        <text class="b7cS" x="264" y="242">allow: control plane</text>
+        <text class="b7cS" x="264" y="256">a key is a shared secret</text>
+
+        <text class="b7cL" x="516" y="226">call chat completions with Entra ID</text>
+        <text class="b7cS" x="516" y="244">not granted: no data action in her roles</text>
+        <text class="b7cS" x="516" y="258">a token proves who she is, not what she may do</text>
+
+        <text class="b7cN" x="30" y="318">Verdicts from the bench resolver; role abilities: Azure OpenAI RBAC, Microsoft Learn, read 7 Dec 2026.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the yellow badge is the whole permission: a data role on bm-aoai, held by the app's own identity</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Keyless, with the app's own identity<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The Azure OpenAI role page draws the lines precisely. Cognitive Services OpenAI User can view the resource and its deployments, use the playgrounds and "Make inference API calls with Microsoft Entra ID"; it cannot create or edit deployments, fine-tune, or view keys. Cognitive Services OpenAI Contributor adds creating and editing deployments, fine-tuning, dataset upload and stored completions, and still cannot view or regenerate keys. Cognitive Services Contributor can view and regenerate keys, but cannot make inference calls with Entra ID. A plain Contributor, like amara's, behaves the same way in the build-along: control plane yes, model calls with Entra ID no.</p>
+        <p>The code side is one line. Microsoft's starter kit builds a token provider with <code>get_bearer_token_provider(DefaultAzureCredential(), "https://cognitiveservices.azure.com/.default")</code> and hands it to the OpenAI client in place of a key. On your laptop, <code>DefaultAzureCredential</code> finds your <code>az login</code>; on the hosted app it finds the managed identity, the chain you walked in builder session 3. That is exactly where the trap sits, and the same page names it: "Your developer account's role assignment doesn't automatically grant the hosted app access." Grant Cognitive Services OpenAI User to <code>mi-letters</code> at the <code>bm-aoai</code> scope, not just to the developer who tested it.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Claude in Foundry, one line<span class="mini">1 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Claude models in Foundry come "Hosted on Anthropic infrastructure" or "Hosted on Azure", need "an Azure Marketplace subscription and bill through Claude Consumption Units (CCU)", and the Claude models page warns that "Foundry doesn't provide built-in content filtering for Claude models at deployment time", so Part 2's filter defaults do not carry over; Claude itself is learn-claude's ground (<a href="https://phoebefu6.github.io/learn-claude-with-phoebe/">learn-claude ↗</a>).</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The prototype that worked on the developer's laptop and failed in production.</strong> A developer built a summary service with the keyless pattern, tested it all week against the real deployment, and demoed it from a laptop. Deployed to an App Service, every call failed with an authorization error. Nothing in the code was wrong: on the laptop, <code>DefaultAzureCredential</code> had used the developer's own sign-in, which held the OpenAI User role; in production it used the app's managed identity, which held nothing. One role assignment fixed it. The story is a constructed composite, and it is the sentence Microsoft prints on the starter-kit page, lived once.</p>
+    </div>
+  </section>
+
+  <section class="section" id="demo-1">
+    <div class="section-kicker">
+      <span class="klabel">Build-along</span>
+      <h2>Who may call bm-aoai, checked before the first call</h2>
+      <span class="tag demo">★ 22 min · everyone builds</span>
+    </div>
+    <p class="lede">Four steps. Reuse the environment from builder session 1, run one short Python file in two parts, then read the keyless call you would make on a real subscription. The script loads the bench's Python resolver, <code>rbac_eval.py</code>, the same one builder session 2 used, with Brackenmoor's constructed fixture and Microsoft's role JSON. It asks, for four principals, whether they may call chat completions on <code>bm-aoai</code> and whether they may list its keys, then checks three deployment types against an EU-only rule. Nothing here talks to Azure. The output is pasted from a real run of exactly this code; the bench numbers behind the resolver live on the bench page (<a href="b8-the-rbac-and-capacity-bench.html#bench">builder session 8, the bench</a>).</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 286" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The real output of b7_foundry_plan.py as a grid. Call chat completions: mi-letters allow, kofi allow, lena not-granted, amara not-granted. List account keys: mi-letters not-granted, kofi not-granted, lena not-granted, amara allow. mi-letters allow on chat completions is highlighted. On the right, fits an EU-only rule: GlobalStandard no, DataZoneStandard yes, Standard yes.">
+        <defs>
+          <filter id="b7dSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="83" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b7dHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="b7dAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b7dH { font: 800 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b7dL { font: 600 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b7dS { font: 400 11px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+          .b7dB { font: 800 11px Inter, "Segoe UI", sans-serif; fill: #7A4F00; }
+          .b7dA { font: 700 11px Inter, "Segoe UI", sans-serif; fill: #003E73; }
+          .b7dN { font: 400 12px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="b7dH" x="30" y="26">WHAT b7_foundry_plan.py RETURNED (REAL RUN, NO AZURE CALLED)</text>
+        <text class="b7dA" x="40" y="58">principal</text>
+        <text class="b7dA" x="235" y="58" text-anchor="middle">call chat completions</text>
+        <text class="b7dA" x="420" y="58" text-anchor="middle">list account keys</text>
+        <text class="b7dA" x="560" y="58">fits an EU-only rule?</text>
+
+        <g filter="url(#b7dSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="150" y="70" width="170" height="34" rx="6" transform="rotate(-1 235 87)" fill="#FFB900"/>
+          <rect x="335" y="70" width="170" height="34" rx="6" transform="rotate(0.6 420 87)" fill="#FFFFFF"/>
+          <rect x="150" y="112" width="170" height="34" rx="6" transform="rotate(0.8 235 129)" fill="#E5FAFF"/>
+          <rect x="335" y="112" width="170" height="34" rx="6" transform="rotate(-0.6 420 129)" fill="#FFFFFF"/>
+          <rect x="150" y="154" width="170" height="34" rx="6" transform="rotate(-0.6 235 171)" fill="#FFFFFF"/>
+          <rect x="335" y="154" width="170" height="34" rx="6" transform="rotate(0.8 420 171)" fill="#FFFFFF"/>
+          <rect x="150" y="196" width="170" height="34" rx="6" transform="rotate(0.6 235 213)" fill="#FFFFFF"/>
+          <rect x="335" y="196" width="170" height="34" rx="6" transform="rotate(-1 420 213)" fill="#E5FAFF"/>
+          <rect x="560" y="70" width="290" height="34" rx="6" transform="rotate(0.5 705 87)" fill="#FFFFFF"/>
+          <rect x="560" y="112" width="290" height="34" rx="6" transform="rotate(-0.5 705 129)" fill="#E5FAFF"/>
+          <rect x="560" y="154" width="290" height="34" rx="6" transform="rotate(0.4 705 171)" fill="#E5FAFF"/>
+        </g>
+
+        <text class="b7dL" x="40" y="92">mi-letters</text>
+        <text class="b7dL" x="235" y="92" text-anchor="middle">allow</text>
+        <text class="b7dS" x="420" y="92" text-anchor="middle">not-granted</text>
+        <text class="b7dL" x="40" y="134">kofi</text>
+        <text class="b7dL" x="235" y="134" text-anchor="middle">allow</text>
+        <text class="b7dS" x="420" y="134" text-anchor="middle">not-granted</text>
+        <text class="b7dL" x="40" y="176">lena</text>
+        <text class="b7dS" x="235" y="176" text-anchor="middle">not-granted</text>
+        <text class="b7dS" x="420" y="176" text-anchor="middle">not-granted</text>
+        <text class="b7dL" x="40" y="218">amara</text>
+        <text class="b7dS" x="235" y="218" text-anchor="middle">not-granted</text>
+        <text class="b7dL" x="420" y="218" text-anchor="middle">allow</text>
+
+        <text class="b7dL" x="574" y="92">GlobalStandard</text>
+        <text class="b7dS" x="836" y="92" text-anchor="end">no</text>
+        <text class="b7dL" x="574" y="134">DataZoneStandard</text>
+        <text class="b7dL" x="836" y="134" text-anchor="end">yes</text>
+        <text class="b7dL" x="574" y="176">Standard</text>
+        <text class="b7dL" x="836" y="176" text-anchor="end">yes</text>
+        <text class="b7dB" x="560" y="214">the app calls without holding a key</text>
+
+        <text class="b7dS" x="40" y="252">Verdicts come from the constructed fixture and Microsoft's role JSON, evaluated by rbac_eval.py.</text>
+        <text class="b7dN" x="40" y="274">Run on Python 3.11 with the standard library only; the chat call itself is shown in step 4, not run.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the yellow cell is the one that matters for the app; amara's allow is on keys, not on the model</figcaption>
+    </figure>
+
+    <div class="steps">
+      <div class="step">
+        <p><strong>Reuse the builder environment and the materials folder.</strong> Activate the virtual environment from builder session 1. The role check needs only the Python standard library plus three files from the repo's <code>materials/</code> folder, <code>rbac_eval.py</code>, <code>rbac-fixture.json</code> and <code>roles-2026-12-07.json</code>, the same three builder session 2 used. The script takes that folder as its one argument. <code>azure-identity</code> is already in the session 1 install; it only matters for the shown call in step 4.</p>
+        <div class="prompt-box good"><span class="label">★ Step 1 · setup, from builder session 1 (verified 7 December 2026, Python 3.11)</span># in the folder you set up in builder session 1
+python -m venv .venv &amp;&amp; . .venv/bin/activate      # skip if .venv already exists
+pip install azure-identity==1.27.1                  # already in session 1's pinned install line
+
+# no new install for the role check: standard library only
+# put rbac_eval.py, rbac-fixture.json and roles-2026-12-07.json in ./materials</div>
+      </div>
+      <div class="step">
+        <p><strong>Ask the resolver who may call the model and who may list keys.</strong> Save steps 2 and 3 as one file, <code>b7_foundry_plan.py</code>. The two operation strings are written the way Azure names operations: chat completions is a data action under <code>OpenAI/deployments</code>, listing keys is a control-plane action on the account. Each principal is evaluated on both planes at the <code>bm-aoai</code> scope.</p>
+        <div class="prompt-box good"><span class="label">★ Step 2 · b7_foundry_plan.py, part 1 of 2</span># Builder session 7: decide who may call bm-aoai and which deployment type fits, before any API call.
+# Needs: rbac_eval.py, rbac-fixture.json, roles-2026-12-07.json (course repo materials/).
+import sys
+sys.path.insert(0, sys.argv[1] if len(sys.argv) > 1 else ".")
+import rbac_eval as R
+
+E = R.load()
+CHAT = "Microsoft.CognitiveServices/accounts/OpenAI/deployments/chat/completions/action"
+KEYS = "Microsoft.CognitiveServices/accounts/listKeys/action"
+for who in ["mi-letters", "kofi", "lena", "amara"]:
+    chat = E.evaluate({"principal": who, "op": CHAT, "plane": "data", "scope": "aoai"})["verdict"]
+    keys = E.evaluate({"principal": who, "op": KEYS, "plane": "control", "scope": "aoai"})["verdict"]
+    print(f"{who:11s} call chat completions: {chat:11s}  list account keys: {keys}")</div>
+      </div>
+      <div class="step">
+        <p><strong>Check the deployment types against the residency rule, then run it.</strong> The three types and their processing reach are copied from the Deployment types page, read 7 December 2026; the rule is Brackenmoor's constructed EU-only rule. Run <code>python b7_foundry_plan.py materials</code> and compare with the real output below, every line as printed.</p>
+        <div class="prompt-box good"><span class="label">★ Step 3 · b7_foundry_plan.py, part 2 of 2</span>
+# deployment types and where prompts may be processed (Foundry deployment-types page, read 2026-12-07)
+TYPES = {"GlobalStandard": "any Azure region", "DataZoneStandard": "inside the data zone (US, EU or APAC)", "Standard": "within the chosen Azure geography"}
+need = "EU"
+for t, where in TYPES.items():
+    ok = t != "GlobalStandard"
+    print(f"{t:17s} processing: {where:40s} fits an {need}-only rule: {'yes' if ok else 'no'}")</div>
+        <div class="prompt-box good"><span class="label">★ python b7_foundry_plan.py materials (real output)</span>mi-letters  call chat completions: allow        list account keys: not-granted
+kofi        call chat completions: allow        list account keys: not-granted
+lena        call chat completions: not-granted  list account keys: not-granted
+amara       call chat completions: not-granted  list account keys: allow
+GlobalStandard    processing: any Azure region                         fits an EU-only rule: no
+DataZoneStandard  processing: inside the data zone (US, EU or APAC)    fits an EU-only rule: yes
+Standard          processing: within the chosen Azure geography        fits an EU-only rule: yes</div>
+        <p>Read it row by row. <code>mi-letters</code> holds Cognitive Services OpenAI User on <code>bm-aoai</code>, so it may call and cannot see keys, exactly the shape you want for an app. kofi reaches the model through the <code>ai-team</code> group's OpenAI User assignment, plus his own OpenAI Contributor on <code>rg-ai</code>, and neither role lists keys. lena has no role on the AI resources at all. amara holds Contributor through <code>platform-admins</code>, so the control plane opens, keys included, while a model call with her Entra ID token is not granted: none of her roles carries a data action. The last three lines are Part 2 in code.</p>
+      </div>
+      <div class="step">
+        <p><strong>The real call, keyless, on a subscription.</strong> Shown, needs an Azure subscription and a deployment of your own. First grant the role to the identity that will run the code; then make the call with no key anywhere. On your laptop the token comes from <code>az login</code>; on the hosted app it comes from the managed identity, which is why the role assignment has to name it. The <code>openai</code> package is not pinned on these pages because this call was not run here.</p>
+        <div class="prompt-box good"><span class="label">★ Shown, needs an Azure subscription · grant the app's identity the data role</span>az role assignment create --assignee &lt;principal id of mi-letters&gt; --role "Cognitive Services OpenAI User" --scope &lt;resource id of bm-aoai&gt;</div>
+        <div class="prompt-box good"><span class="label">★ Shown, needs an Azure subscription · keyless chat completion against letters-gpt</span>import os
+from azure.identity import DefaultAzureCredential, get_bearer_token_provider
+from openai import OpenAI      # pip install openai (not pinned here: not run on these pages)
+
+endpoint = os.environ["AZURE_OPENAI_ENDPOINT"]     # the endpoint URL of your bm-aoai resource
+token_provider = get_bearer_token_provider(DefaultAzureCredential(), "https://cognitiveservices.azure.com/.default")
+client = OpenAI(base_url=f"{endpoint}/openai/v1/", api_key=token_provider)
+# the AzureOpenAI client takes the same provider as AzureOpenAI(azure_ad_token_provider=token_provider, ...)
+
+reply = client.chat.completions.create(
+    model="letters-gpt",    # the deployment name, not the model name
+    messages=[{"role": "user", "content": "Summarise this constructed clinic letter in two sentences: ..."}],
+)
+print(reply.choices[0].finish_reason)
+print(reply.choices[0].message.content)</div>
+        <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · the shape of the reply</span>Two printed lines. The first is the finish reason; if the completion was filtered it reads content_filter, and the second line will not be the summary you wanted. The second is the model's summary text. If the prompt itself is filtered, no lines print: the call raises an error carrying HTTP 400. If the identity running the code holds no data role on bm-aoai, the call is refused with an authorization error before any model runs. No sample reply is shown, because none was generated for these pages.</div>
+      </div>
+    </div>
+
+    <div class="prompt-box bad"><span class="label">✗ The pattern that keeps a shared secret alive</span>AZURE_OPENAI_API_KEY=... in the app settings, copied from the portal by whoever had Contributor
+the same key pasted into three notebooks and one CI variable
+nobody can say which caller sent which letter</div>
+  </section>
+
+  <section class="section" id="exercise">
+    <div class="section-kicker">
+      <span class="klabel">Homework</span>
+      <h2>Before session 8</h2>
+      <span class="tag exercise">30 min</span>
+    </div>
+    <ol>
+      <li><strong>Add a principal.</strong> Extend the loop in step 2 with <code>jonah</code> and <code>ravi</code>. Predict both verdicts on both operations before you run it, then explain any surprise from their role assignments in <code>rbac-fixture.json</code>.</li>
+      <li><strong>Try a third operation.</strong> Ask the resolver whether kofi may create a deployment, <code>Microsoft.CognitiveServices/accounts/deployments/write</code>, on the control plane at <code>bm-aoai</code>. Which of his two assignments decides it, and would <code>mi-letters</code> get the same answer?</li>
+      <li><strong>Write the deployment decision for Brackenmoor.</strong> One paragraph: which deployment type for <code>letters-gpt</code>, whether a nightly batch deployment beside it is worth having, who has to agree because the letters are patient data, and what you would ask them.</li>
+      <li><strong>Make the pipeline look at the finish reason.</strong> Sketch, in a few lines of pseudocode, what a nightly summary job does when a reply comes back with <code>finish_reason</code> set to <code>content_filter</code>, and what it does when a prompt raises HTTP 400. Neither may be stored as a summary.</li>
+    </ol>
+  </section>
+
+  <section class="section" id="quiz">
+    <div class="section-kicker">
+      <span class="klabel">Check yourself</span>
+      <h2>Three questions</h2>
+    </div>
+    <p>Clear all three and builder session 7 gets stamped in your passport.</p>
+
+    <div class="quiz-q" data-answer="2">
+      <p class="qtext">1 · Brackenmoor's data owner rules that clinic letters may only be processed inside the EU. Which deployment type fits?</p>
+      <button class="qopt" type="button">A · Global Standard, because Microsoft says to start there</button>
+      <button class="qopt" type="button">B · Any type, because data at rest stays in the geography whatever you choose</button>
+      <button class="qopt" type="button">C · Data Zone Standard in the EU data zone, or Standard in an EU geography</button>
+      <button class="qopt" type="button">D · Global Batch, because it is 50% cheaper</button>
+      <p class="qwhy">Global types "May be processed in any Azure region". Data Zone types stay inside the US, EU or APAC zone, and Standard stays within the customer-specified geography. At-rest residency is the same for all; processing is what differs.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="0">
+      <p class="qtext">2 · Which built-in role lets the letter-summary app's managed identity call the model with Microsoft Entra ID?</p>
+      <button class="qopt" type="button">A · Cognitive Services OpenAI User, assigned to mi-letters at the bm-aoai scope</button>
+      <button class="qopt" type="button">B · Contributor on the resource group</button>
+      <button class="qopt" type="button">C · Cognitive Services Contributor, because it can see the keys</button>
+      <button class="qopt" type="button">D · None: the developer's own role assignment already covers the app</button>
+      <p class="qwhy">OpenAI User can "Make inference API calls with Microsoft Entra ID". Contributor roles open the control plane, keys included, not the model call. And "Your developer account's role assignment doesn't automatically grant the hosted app access."</p>
+    </div>
+
+    <div class="quiz-q" data-answer="3">
+      <p class="qtext">3 · A prompt sent to letters-gpt is caught by the default content filter. What does the caller get back?</p>
+      <button class="qopt" type="button">A · A normal reply with the harmful words removed</button>
+      <button class="qopt" type="button">B · An empty reply with HTTP 200</button>
+      <button class="qopt" type="button">C · Nothing: the request is silently dropped</button>
+      <button class="qopt" type="button">D · An HTTP 400 error; a filtered completion, by contrast, comes back with finish_reason content_filter</button>
+      <p class="qwhy">The filter acts on both sides. A filtered prompt fails the call with HTTP 400; a filtered completion succeeds with <code>finish_reason</code> set to <code>content_filter</code>, which is the case a pipeline must check for.</p>
+    </div>
+
+    <p class="quiz-score"></p>
+  </section>
+
+  <section class="section" id="official">
+    <div class="section-kicker">
+      <span class="klabel">Sources covered</span>
+      <h2>What this session teaches, and where it came from</h2>
+    </div>
+    <div class="covered">
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Foundry as a platform, more than 10,000 models, the brand table and Foundry Tools</span><span class="note">What is Microsoft Foundry, Microsoft Learn, read 7 December 2026; rename date reported, not on the page</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Deployment types, processing reach, at-rest residency, Global Standard advice, Batch</span><span class="note">Deployment types, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Four harm categories, HTTP 400 for prompts, content_filter for completions</span><span class="note">Content filtering, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Default Medium blocking level, prompt attack detection defaults</span><span class="note">Default safety policies, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">OpenAI User, OpenAI Contributor, Cognitive Services Contributor, hosted app grants</span><span class="note">Azure OpenAI RBAC, Microsoft Learn, read 7 December 2026; keyless pattern from the Azure OpenAI starter kit page, same date</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Claude in Foundry: hosting, Marketplace billing, no built-in filter at deployment</span><span class="note">Claude models in Foundry, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">AI-900 retirement and the AI-901 skills outline</span><span class="note">AI-900 and AI-901 study guides, Microsoft Learn, read 7 December 2026; earned AI-900 validity reported</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">The build-along output</span><span class="note">Real run of b7_foundry_plan.py against rbac_eval.py, Python 3.11, standard library only</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">Role assignment and keyless chat completion</span><span class="note">Shown, needs an Azure subscription; not run here, output described by shape only</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">Brackenmoor Clinics, its EU-only rule and the three stories</span><span class="note">Constructed</span></div>
+    </div>
+    <p class="mono" style="margin-top:14px">Every fact on this page, and its verification tier, is recorded in the course's source map.</p>
+  </section>
+
+  <section class="cheat" id="cheatsheet">
+    <h3>Builder session 7 cheat sheet <span>· pin this</span></h3>
+    <div class="grid-2">
+      <div class="cheat-item"><b>Microsoft Foundry</b><span>The current name (formerly Azure AI Foundry). One resource with projects; more than 10,000 models. Azure AI Services are now Foundry Tools.</span></div>
+      <div class="cheat-item"><b>Deployment</b><span>The app calls a named deployment, such as <code>letters-gpt</code>, never the catalogue. Type and filters attach to it.</span></div>
+      <div class="cheat-item"><b>Residency</b><span>At rest: stays in the geography. Processing: Global any region, Data Zone US/EU/APAC, Standard your geography.</span></div>
+      <div class="cheat-item"><b>Filters</b><span>Hate, sexual, violence, self-harm; default Medium blocks medium and high. Prompt: HTTP 400. Completion: <code>content_filter</code>.</span></div>
+      <div class="cheat-item"><b>Roles</b><span>OpenAI User calls with Entra ID, no keys. Contributor roles see keys, cannot call with Entra ID.</span></div>
+      <div class="cheat-item"><b>Keyless</b><span><code>get_bearer_token_provider(DefaultAzureCredential(), ".../.default")</code>. Grant the app's managed identity, not just yourself.</span></div>
+    </div>
+  </section>
+
+  <div class="callout next">
+    <span class="nx-pill">Next session</span>
+    <p>Every verdict tonight came from one resolver. Builder session 8 puts that resolver on the bench: 33 test cases built from documented rules, three deliberately broken versions of the logic to see which cases catch them, and a Fabric capacity simulator that shows what the month-end close does to an F64.</p>
+  </div>
+
+  <footer class="pagefoot">
+    <span>Builder session 7 of 8 · learn-azure-with-phoebe · by Phoebe Fu &nbsp;·&nbsp; 📚 <a href="https://phoebefu6.github.io/learn-with-phoebe/">Learn with Phoebe ↗</a></span>
+    <span><a href="b6-data-factory-or-a-function.html">← Prev: Data Factory or a Function</a> &nbsp;·&nbsp; <a href="b8-the-rbac-and-capacity-bench.html">Next: The RBAC and capacity bench →</a></span>
+  </footer>
+
+</main>
+
+<script src="../assets/app.js?v=3"></script>
+</body>
+</html>

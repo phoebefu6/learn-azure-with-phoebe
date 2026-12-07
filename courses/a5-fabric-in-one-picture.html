@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- social:start -->
+<meta name="description" content="Leader session 5 of 6. Microsoft Fabric in one picture: one OneLake per tenant, workspaces and items, shortcuts instead of copies, capacity units as the one meter, smoothing and throttling, and where Synapse and Azure Databricks still sit.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Learn with Phoebe">
+<meta property="og:title" content="Fabric in one picture - learn azure with phoebe">
+<meta property="og:description" content="Leader session 5 of 6. One OneLake per tenant, one capacity meter, and a month-end close that tips a shared F64 into rejecting reports. Fabric at 0.18 USD per CU hour; re-verify before delivery.">
+<meta property="og:url" content="https://phoebefu6.github.io/learn-azure-with-phoebe/courses/a5-fabric-in-one-picture.html">
+<meta property="og:image" content="https://phoebefu6.github.io/learn-azure-with-phoebe/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Fabric in one picture - learn azure with phoebe">
+<meta name="twitter:description" content="Leader session 5 of 6. OneLake, capacity units, smoothing and throttling, and the honest Fabric, Synapse and Databricks question.">
+<meta name="twitter:image" content="https://phoebefu6.github.io/learn-azure-with-phoebe/assets/og-cover.png">
+<!-- social:end -->
+<title>Leader session 5 · Fabric in one picture - learn azure with phoebe</title>
+<link rel="stylesheet" href="../assets/style.css?v=6">
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="wrap">
+    <span class="crumb"><a href="../index.html">learn-azure-with-phoebe</a> / Leader session 5 of 6</span>
+    <button class="btn" id="toggle-all" type="button">Expand all</button>
+    <button class="btn primary" id="zoom-toggle" type="button">Projector zoom: off</button>
+  </div>
+</div>
+
+<header class="masthead">
+  <div class="wrap">
+    <div class="eyebrow">Learn Azure with Phoebe · Leader track · Session 5 of 6</div>
+    <h1>Fabric in <span class="accent">one picture</span></h1>
+    <p class="sub">Microsoft Fabric arrives in most data teams as a licence conversation and leaves as an architecture one. Underneath the dozen workloads it lists there is a simple shape: one lake per tenant, workspaces full of items that write open tables into it, and one capacity that every item draws on, measured in capacity units. Tonight we draw that shape for Brackenmoor Clinics, read what happens when the month-end close lands on a shared capacity, and put Synapse and Azure Databricks honestly beside it.</p>
+    <div class="chip-row">
+      <span class="chip level">🟠 Applied</span>
+      <span class="chip audience">Data and AI leaders, managers, architects</span>
+      <span class="chip audience">No code, no account</span>
+      <span class="chip time">45 min</span>
+    </div>
+    <div class="agenda">
+      <span class="a1" style="flex:1">0-3 · Welcome</span>
+      <span class="a2" style="flex:4">3-18 · OneLake, capacity, the three paths</span>
+      <span class="a3" style="flex:5">18-40 · Build-along: Brackenmoor's Fabric map</span>
+      <span class="a4" style="flex:1">40-45 · Q&amp;A</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="section" id="intro">
+    <div class="section-kicker">
+      <span class="klabel">Part 0</span>
+      <h2>Where we start</h2>
+    </div>
+    <p class="lede">Session 4 put Brackenmoor's data in three places: the lake in <code>bmlakeprod</code>, the appointments in Azure SQL, and the documents that suit Cosmos DB. Fabric asks a different question. Instead of choosing a store and an engine per workload, it offers one lake that every engine reads and one meter that every engine draws on. That is the promise and also the risk: when everything shares one capacity, the heaviest job of the month decides what everyone else gets. Brackenmoor Clinics, our constructed network of outpatient clinics, runs a capacity named <code>bm-fabric-f64</code> with three workspaces: <code>clinic-ops</code>, <code>finance-bi</code> and <code>finance-close</code>, the month-end job.</p>
+
+    <div class="legend">
+      <span class="pill">🎫 Clear all three quiz questions to stamp your passport</span>
+      <span class="pill">Live = presented in the 45 minutes</span>
+      <span class="pill">Self-study = the full depth, after class</span>
+      <span class="pill">★ Build-along = you make the artifact</span>
+    </div>
+
+    <div class="callout win">
+      <p><strong>★ What you walk out with tonight.</strong> A one-page Fabric map of your estate, or Brackenmoor's: the workspaces, the items in them, the shortcuts that point at data instead of copying it, the capacity they all share, and every heavy item marked interactive or background. Plus one decision you can defend with numbers: on the capacity bench, moving Brackenmoor's month-end close onto its own close-day F32 throttles nothing and costs 8,547.84 USD a month against 8,409.60 for the F64 alone (0.18 USD per CU hour, East US pay-as-you-go, Azure Retail Prices API, 7 December 2026; re-verify before delivery).</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-1">
+    <div class="section-kicker">
+      <span class="klabel">Part 1 · covers Fabric as SaaS, OneLake, workspaces, items and shortcuts</span>
+      <h2>One lake per tenant, and everything writes into it</h2>
+      <span class="tag concept">6 min live</span>
+    </div>
+    <p class="lede">The What is Microsoft Fabric page describes Fabric as "delivered as a software-as-a-service (SaaS) platform", and the consequence is the first thing to draw: "Each tenant gets one unified OneLake." The OneLake overview spells out the hierarchy: the tenant, then workspaces, then items such as lakehouses, warehouses, pipelines, notebooks, semantic models and reports. Tables land in "Delta Parquet or Iceberg format", open formats that more than one engine can read. And a workspace sits in a capacity that is tied to a region, which is where Part 2 picks up.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 420" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Brackenmoor Clinics, constructed. At the top the tenant brackenmoor.example. Under it one OneLake, built on ADLS Gen2, highlighted. Inside OneLake three workspaces: clinic-ops holding a lakehouse, a copy pipeline, a lab-results notebook, a semantic model and a report; finance-bi holding a billing warehouse, a finance semantic model and a report; finance-close holding the month-end pipeline, a close notebook and a ledger warehouse. Every workspace writes tables as Delta Parquet or Iceberg into one copy of the data. Outside OneLake, two shortcuts point to the storage account bmlakeprod in ADLS Gen2 and to an Amazon S3 bucket, without copying. The capacity bm-fabric-f64 runs all three workspaces.">
+        <defs>
+          <filter id="a5aSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="51" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a5aHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a5aAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a5aH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a5aL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a5aS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+          .a5aW { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #FFFFFF; }
+          .a5aA { font: 700 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #003E73; }
+          .a5aN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="a5aH" x="30" y="26">ONE TENANT, ONE ONELAKE: WORKSPACES HOLD ITEMS, ITEMS WRITE OPEN TABLES</text>
+
+        <g filter="url(#a5aSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="30" y="40" width="600" height="34" rx="8" transform="rotate(-0.4 330 57)" fill="#003E73" stroke="#003E73"/>
+          <path d="M330 76 L330 90"/>
+          <rect x="30" y="92" width="600" height="292" rx="14" transform="rotate(0.3 330 238)" fill="#FFB900"/>
+          <rect x="46" y="130" width="182" height="164" rx="8" transform="rotate(-0.8 137 212)" fill="#FFFFFF"/>
+          <rect x="242" y="130" width="182" height="164" rx="8" transform="rotate(0.7 333 212)" fill="#FFFFFF"/>
+          <rect x="438" y="130" width="182" height="164" rx="8" transform="rotate(-0.6 529 212)" fill="#FFFFFF"/>
+          <path d="M137 298 L137 310 M333 298 L333 310 M529 298 L529 310"/>
+          <rect x="46" y="314" width="574" height="58" rx="6" fill="url(#a5aHc)"/>
+          <rect x="58" y="322" width="330" height="42" rx="6" fill="#EFF6FC"/>
+          <rect x="686" y="150" width="174" height="52" rx="8" transform="rotate(-1.2 773 176)" fill="#FFFFFF"/>
+          <rect x="686" y="232" width="174" height="52" rx="8" transform="rotate(1 773 258)" fill="#E5FAFF"/>
+          <rect x="686" y="316" width="174" height="52" rx="8" transform="rotate(-0.8 773 342)" fill="#EFF6FC"/>
+          <path d="M636 176 L680 176" stroke-dasharray="6 4" marker-end="url(#a5aAr)"/>
+          <path d="M636 258 L680 258" stroke-dasharray="6 4" marker-end="url(#a5aAr)"/>
+          <path d="M636 342 L682 342"/>
+        </g>
+
+        <text class="a5aW" x="46" y="62">Tenant brackenmoor.example (Entra ID), constructed</text>
+        <text class="a5aH" x="46" y="116">OneLake: one per tenant, built on ADLS Gen2</text>
+
+        <text class="a5aH" x="58" y="152">clinic-ops</text>
+        <text class="a5aS" x="58" y="168">workspace</text>
+        <text class="a5aS" x="58" y="192">lakehouse (appointments)</text>
+        <text class="a5aS" x="58" y="208">pipeline (copy appts)</text>
+        <text class="a5aS" x="58" y="224">notebook (lab results)</text>
+        <text class="a5aS" x="58" y="240">semantic model</text>
+        <text class="a5aS" x="58" y="256">report</text>
+
+        <text class="a5aH" x="254" y="152">finance-bi</text>
+        <text class="a5aS" x="254" y="168">workspace</text>
+        <text class="a5aS" x="254" y="192">warehouse (billing)</text>
+        <text class="a5aS" x="254" y="208">semantic model (finance)</text>
+        <text class="a5aS" x="254" y="224">report</text>
+
+        <text class="a5aH" x="450" y="152">finance-close</text>
+        <text class="a5aS" x="450" y="168">workspace</text>
+        <text class="a5aS" x="450" y="192">pipeline (month-end)</text>
+        <text class="a5aS" x="450" y="208">notebook (close calc)</text>
+        <text class="a5aS" x="450" y="224">warehouse (ledger)</text>
+
+        <text class="a5aL" x="72" y="340">tables: Delta Parquet (or Iceberg)</text>
+        <text class="a5aS" x="72" y="356">one copy of the data, every engine reads it</text>
+
+        <text class="a5aA" x="686" y="140">outside OneLake</text>
+        <text class="a5aL" x="700" y="172">bmlakeprod</text>
+        <text class="a5aS" x="700" y="190">ADLS Gen2, via shortcut</text>
+        <text class="a5aL" x="700" y="254">Amazon S3 bucket</text>
+        <text class="a5aS" x="700" y="272">via shortcut, no copy</text>
+        <text class="a5aL" x="700" y="338">bm-fabric-f64</text>
+        <text class="a5aS" x="700" y="356">capacity for all three</text>
+
+        <text class="a5aN" x="30" y="406">Yellow is OneLake. Shortcuts point at data where it already lives; nothing is copied.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - one lake per tenant; workspaces are folders of items, and shortcuts reach data outside without copying it</figcaption>
+    </figure>
+
+    <details class="card" open>
+      <summary><span class="mode live">Live</span>One lake per tenant<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Three sentences from Microsoft carry most of the picture. Fabric is "delivered as a software-as-a-service (SaaS) platform": nobody at Brackenmoor creates a storage account, patches a cluster or picks a VM size for it. "Each tenant gets one unified OneLake", and the OneLake overview adds that you "can't delete OneLake or create multiple OneLakes". And under the hood, OneLake is "built on ADLS (Azure Data Lake Storage) Gen2", the same storage family as <code>bmlakeprod</code> from session 4.</p>
+        <p>The fourth sentence surprises people who think of Fabric as an Azure service: "You don't need an Azure account to use Fabric." Fabric hangs off the Entra ID tenant, not off a subscription. A Fabric capacity bought through Azure does land on an Azure bill, which is why session 6 reads it there, but the lake itself belongs to the tenant. For a leader the practical rule follows: decide who administers Fabric for the whole tenant before the first workspace is created, because there will only ever be one lake to govern.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Shortcuts, and the read-only SQL endpoint<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>A shortcut is the reason Brackenmoor does not have to move its lake into Fabric. The OneLake shortcuts page calls shortcuts "objects in OneLake that point to other storage locations", and they behave like symbolic links. The external targets it lists include ADLS Gen2, Azure Blob, Amazon S3 and S3-compatible storage, Google Cloud Storage, Dataverse, Iceberg, OneDrive and SharePoint. So <code>clinic-ops</code> can read the curated tables in <code>bmlakeprod</code> where they sit. One honest line about the container named <code>phi</code>: it holds sensitive patient data, so whether anything in Fabric should point at it is a decision for its owner, made deliberately under the access rules from session 3, never a convenience.</p>
+        <p>The Lakehouse overview adds two details leaders meet early. Every lakehouse gets an auto-generated SQL analytics endpoint, and that endpoint is "read-only": analysts query it with SQL, but writes go through Spark, pipelines or a warehouse. And since 5 September 2025, default semantic models are no longer created automatically for new lakehouses, so a report needs someone to build its model on purpose. Lakehouses and Delta tables in depth belong to <a href="https://phoebefu6.github.io/learn-databricks-with-phoebe/">Learn Databricks with Phoebe</a>; builder session 5 builds one in the Fabric trial.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The lake copied into the lake.</strong> A team moving reports to Fabric copies its whole curated zone from an existing ADLS account into a new lakehouse, because that is what the first tutorial did. Six months later there are two copies, two refresh schedules and two numbers in two board packs. A shortcut would have pointed at the original. The story is a constructed composite of a common pattern.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-2">
+    <div class="section-kicker">
+      <span class="klabel">Part 2 · covers capacity, CUs, smoothing and throttling</span>
+      <h2>One meter, and the rules that spread the load</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">Every item in every workspace draws on the capacity its workspace sits in, and the capacity is sized in capacity units. Microsoft's page "Understand capacity throttling and smoothing" (updated 20 November 2026) sets the rules. Fabric measures in 30-second timepoints, 2,880 a day, and an F64 provides 64 CUs, so 64 x 30 = 1,920 CU-seconds per timepoint. Interactive operations, such as a report query, are smoothed over at least 5 minutes; background operations, such as a pipeline run, over 24 hours. Usage above the capacity carries forward, and later idle capacity burns it down. Only when that carried-forward usage grows does throttling begin, in four stages.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 424" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Top panel: one day on an F64 capacity, drawn against a dashed line at 1,920 CU-seconds per 30-second timepoint. Background work such as pipelines, refreshes and the month-end close is spread as a flat band across 24 hours, highlighted. An interactive report query is a small block smoothed over at least 5 minutes. A day has 2,880 timepoints. Bottom panel: the four throttling stages by future usage already consumed. Up to 10 minutes is overage protection and nothing is throttled. From 10 to 60 minutes interactive work is delayed 20 seconds. From 60 minutes to 24 hours interactive work is rejected. Over 24 hours background work is rejected too.">
+        <defs>
+          <filter id="a5bSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="53" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a5bHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a5bAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a5bH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a5bL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a5bS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+          .a5bW { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #FFFFFF; }
+          .a5bA { font: 700 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #003E73; }
+          .a5bN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="a5bH" x="30" y="26">ONE METER: AN F64 PROVIDES 64 CU, 1,920 CU-SECONDS EVERY 30-SECOND TIMEPOINT</text>
+
+        <g filter="url(#a5bSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="30" y="40" width="820" height="182" rx="10" transform="rotate(-0.2 440 131)" fill="#FFFFFF"/>
+          <path d="M60 94 L830 94" stroke="#0078D4" stroke-dasharray="8 6"/>
+          <rect x="120" y="112" width="60" height="32" rx="4" transform="rotate(-2 150 128)" fill="#50E6FF"/>
+          <rect x="60" y="150" width="770" height="40" rx="4" fill="#FFB900"/>
+          <path d="M60 196 L830 196"/>
+          <rect x="30" y="264" width="190" height="78" rx="8" transform="rotate(-0.8 125 303)" fill="#FFFFFF"/>
+          <rect x="240" y="264" width="190" height="78" rx="8" transform="rotate(0.7 335 303)" fill="#E5FAFF"/>
+          <rect x="450" y="264" width="190" height="78" rx="8" transform="rotate(-0.6 545 303)" fill="#EFF6FC"/>
+          <rect x="660" y="264" width="190" height="78" rx="8" transform="rotate(0.6 755 303)" fill="#003E73" stroke="#003E73"/>
+          <path d="M224 303 L236 303" marker-end="url(#a5bAr)"/>
+          <path d="M434 303 L446 303" marker-end="url(#a5bAr)"/>
+          <path d="M644 303 L656 303" marker-end="url(#a5bAr)"/>
+          <path d="M30 360 L846 360" stroke="#003E73" marker-end="url(#a5bAr)"/>
+        </g>
+
+        <text class="a5bA" x="64" y="86">F64 capacity: 64 CU x 30 s = 1,920 CU-seconds per timepoint</text>
+        <text class="a5bS" x="192" y="132">interactive (a report query): smoothed over at least 5 minutes</text>
+        <text class="a5bL" x="74" y="175">background (pipelines, refreshes, the close): smoothed over 24 hours</text>
+        <text class="a5bA" x="60" y="212">0 h</text>
+        <text class="a5bS" x="350" y="212">one day = 2,880 timepoints</text>
+        <text class="a5bA" x="800" y="212">24 h</text>
+
+        <text class="a5bH" x="30" y="250">IF SMOOTHED USAGE STILL OVERRUNS: FOUR STAGES, BY FUTURE USAGE ALREADY CONSUMED</text>
+        <text class="a5bL" x="44" y="287">up to 10 minutes</text>
+        <text class="a5bS" x="44" y="305">overage protection</text>
+        <text class="a5bS" x="44" y="321">nothing is throttled</text>
+        <text class="a5bL" x="254" y="287">10 to 60 minutes</text>
+        <text class="a5bS" x="254" y="305">interactive delayed 20 s</text>
+        <text class="a5bS" x="254" y="321">background still runs</text>
+        <text class="a5bL" x="464" y="287">60 minutes to 24 hours</text>
+        <text class="a5bS" x="464" y="305">interactive rejected</text>
+        <text class="a5bS" x="464" y="321">background still runs</text>
+        <text class="a5bW" x="674" y="287">over 24 hours</text>
+        <text class="a5bW" x="674" y="305">background rejected too</text>
+        <text class="a5bW" x="674" y="321">interactive rejected</text>
+        <text class="a5bA" x="30" y="380">more future usage already consumed, left to right</text>
+
+        <text class="a5bN" x="30" y="406">Only operations submitted after a stage starts are affected. Idle time burns the carry-forward down.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - background work is spread over a whole day, so a capacity rarely throttles on one spike; it throttles when the spread-out load stays above the line</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>One meter for everything in Fabric<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The Fabric licenses page lists F SKUs from F2 to F8192, and the number is the capacity units: F2 is 2 CUs, F64 is 64. F64 is also where Power BI Premium meets Fabric: it maps to P1, and the P SKUs are being retired in favour of F SKUs. The line that changes licence budgets sits just below it: on F SKUs below F64, people who only view Power BI content still need a Pro, Premium Per User or individual trial licence; from F64 up, viewers with a free licence can see the content.</p>
+        <p>The price follows from the SKU. The Azure Retail Prices API, read on 7 December 2026, lists Fabric capacity at 0.18 USD per CU hour, East US pay-as-you-go, so F64 costs 64 x 0.18 = 11.52 USD an hour and F32 costs 5.76. Re-verify before delivery: prices change without notice. That one meter is the design: pipelines, notebooks, warehouse loads, refreshes and report queries all draw on the same CUs. It makes the bill simple and the contention real, because the month-end close and the clinic managers' morning reports are now competing for the same 1,920 CU-seconds every 30 seconds.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>What the bench shows about a month-end close<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Builder session 8 runs Brackenmoor's constructed workload through a capacity simulator that follows the smoothing and throttling rules above, with interactive smoothing modelled at the 5-minute minimum. The numbers below are its output, the same in its JavaScript and Python versions; play with them yourself on the <a href="b8-the-rbac-and-capacity-bench.html#bench">capacity bench</a>.</p>
+        <table class="clean">
+          <tr><th>Rung</th><th>What happens</th><th>Monthly cost</th></tr>
+          <tr><td>F64, a normal clinic day</td><td>Throttles nothing. The busiest timepoint runs at 110.1%, and the capacity spends 71.5 minutes in overage protection, carrying a little usage forward that idle minutes burn down.</td><td>8,409.60 USD</td></tr>
+          <tr><td>F64 plus the month-end close</td><td>Reaches interactive rejection: 541.5 minutes of interactive delay and 124.5 minutes of rejection; 3,340 report queries delayed and 1,379 rejected.</td><td>8,409.60 USD</td></tr>
+          <tr><td>F32 to save money</td><td>Reaches background rejection: 1,096 minutes of interactive rejection, all 4,995 of the day's report queries rejected, 313.5 minutes of background rejection and 3 background jobs refused.</td><td>4,204.80 USD</td></tr>
+          <tr><td>Close on its own close-day F32, keep the F64</td><td>Throttles nothing on either capacity: peaks of 110.1% and 75.0%.</td><td>8,547.84 USD</td></tr>
+        </table>
+        <p>Read the last row twice. For 138.24 USD a month more than the F64 alone, the close stops competing with the clinics' reports, because the F32 runs for the close day and is paused otherwise. The workload is constructed, the 730-hour month is a convention, and every price rests on 0.18 USD per CU hour from the Azure Retail Prices API on 7 December 2026: re-verify before delivery.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The capacity sized for the average day.</strong> A team sizes its Fabric capacity from a quiet week of utilisation: comfortably under the line, so F64 it is. Then the first month-end close runs on the same capacity as the morning reports, and the help desk hears that dashboards are "slow, then broken" for two hours. Nothing was wrong with the average. The capacity was sized for it, and the bill is shared by the worst day. The story is a constructed composite; the bench rows above show the same shape in numbers.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-3">
+    <div class="section-kicker">
+      <span class="klabel">Part 3 · covers where Synapse and Azure Databricks sit, the honest disagreement</span>
+      <h2>Three paths on Azure, and an open question</h2>
+      <span class="tag concept">4 min live</span>
+    </div>
+    <p class="lede">Fabric is not the only analytics platform Microsoft runs on Azure. Azure Synapse Analytics, the PaaS service many teams built their warehouses on, still runs. Azure Databricks is a first-party Azure service, which Microsoft describes as "a unified, open analytics platform for building, deploying, sharing, and maintaining enterprise-grade data, analytics, and AI solutions at scale". Microsoft publishes paths from Synapse into Fabric, and it has not published a retirement date for Synapse. Those two facts sit side by side, and these pages leave them that way.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 386" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three columns. Microsoft Fabric: SaaS, one OneLake per tenant, one capacity meter in CU hours, Data Factory in Fabric called the next generation of Azure Data Factory, no Azure account needed. Azure Synapse Analytics: PaaS, still running, its overview page carries no retirement banner, updated 9 September 2025, and the Synapse Data Explorer retirement is reported only. Azure Databricks: a first-party Azure service with Spark, Delta Lake, MLflow and Unity Catalog. A curved arrow runs from Synapse into Fabric for the migration paths Microsoft publishes: the Migration Assistant for dedicated SQL pools, Spark migration, and Data Explorer to Eventhouse in preview. A highlighted note says the question is open: no Synapse retirement date, and Databricks stays first-party.">
+        <defs>
+          <filter id="a5cSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="57" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a5cHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a5cAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a5cH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a5cL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a5cS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+          .a5cA { font: 700 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #003E73; }
+          .a5cN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="a5cH" x="30" y="26">THREE PATHS ON AZURE, AND THE ARROWS MICROSOFT PUBLISHES BETWEEN THEM</text>
+
+        <g filter="url(#a5cSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="30" y="44" width="250" height="200" rx="10" transform="rotate(-0.6 155 144)" fill="#EFF6FC"/>
+          <rect x="315" y="44" width="250" height="200" rx="10" transform="rotate(0.5 440 144)" fill="#FFFFFF"/>
+          <rect x="600" y="44" width="250" height="200" rx="10" transform="rotate(-0.4 725 144)" fill="#FFFFFF"/>
+          <path d="M440 250 C440 300, 155 300, 155 252" marker-end="url(#a5cAr)"/>
+          <rect x="600" y="262" width="250" height="70" rx="8" transform="rotate(-1 725 297)" fill="#FFB900"/>
+        </g>
+
+        <text class="a5cH" x="46" y="68">Microsoft Fabric</text>
+        <text class="a5cA" x="46" y="86">SaaS</text>
+        <text class="a5cS" x="46" y="108">one OneLake per tenant</text>
+        <text class="a5cS" x="46" y="125">one capacity meter (CU hours)</text>
+        <text class="a5cS" x="46" y="142">Data Factory in Fabric: "the</text>
+        <text class="a5cS" x="46" y="159">next generation" of ADF</text>
+        <text class="a5cS" x="46" y="176">no Azure account needed</text>
+
+        <text class="a5cH" x="331" y="68">Azure Synapse Analytics</text>
+        <text class="a5cA" x="331" y="86">PaaS, still running</text>
+        <text class="a5cS" x="331" y="108">overview page has no</text>
+        <text class="a5cS" x="331" y="125">retirement banner (updated</text>
+        <text class="a5cS" x="331" y="142">9 September 2025)</text>
+        <text class="a5cS" x="331" y="159">Data Explorer retirement:</text>
+        <text class="a5cS" x="331" y="176">reported, not read at source</text>
+
+        <text class="a5cH" x="616" y="68">Azure Databricks</text>
+        <text class="a5cA" x="616" y="86">first-party Azure service</text>
+        <text class="a5cS" x="616" y="108">Spark, Delta Lake, MLflow,</text>
+        <text class="a5cS" x="616" y="125">Unity Catalog</text>
+        <text class="a5cS" x="616" y="142">lakehouse in depth: see</text>
+        <text class="a5cS" x="616" y="159">learn-databricks</text>
+
+        <text class="a5cA" x="120" y="316">Microsoft publishes migration paths into Fabric:</text>
+        <text class="a5cS" x="120" y="332">Migration Assistant (dedicated SQL pools), Spark migration,</text>
+        <text class="a5cS" x="120" y="348">Synapse Data Explorer to Eventhouse (preview)</text>
+
+        <text class="a5cL" x="616" y="286">Open question, left open:</text>
+        <text class="a5cL" x="616" y="304">no Synapse retirement date</text>
+        <text class="a5cL" x="616" y="322">Databricks stays first-party</text>
+
+        <text class="a5cN" x="30" y="374">Status read 7 December 2026. These pages teach the disagreement; they do not settle it.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - arrows point into Fabric, yet nothing on Synapse's own page says it is ending; both facts are true at once</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Teach the disagreement<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Here is what Microsoft's own pages say, read on 7 December 2026. The Azure Data Factory introduction carries a tip: "Data Factory in Microsoft Fabric is the next generation of Azure Data Factory." The Fabric migration page lists a Migration Assistant for Fabric Data Warehouse from Synapse dedicated SQL pools, a path for Synapse Spark, and Synapse Data Explorer to Eventhouse in preview. Every arrow points into Fabric.</p>
+        <p>And here is what the pages do not say. The Synapse overview page, last updated 9 September 2025, carries no retirement banner. A retirement of Synapse Data Explorer, dated 7 October 2025, appears in search results that we could not confirm on a Microsoft page, so treat it as reported. Azure Databricks remains a first-party Azure service. A leader who tells the board "Synapse is being retired" is ahead of the evidence; a leader who says "nothing is changing" is behind it. The defensible sentence is the one in between: Microsoft is investing in Fabric and publishing the way in, and has not published an end date for Synapse.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>When you would still pick each<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>No table settles the choice for every team. This one names the situations where each path is the natural answer today. It is our reading, not Microsoft's guidance.</p>
+        <table class="clean">
+          <tr><th>Path</th><th>The team it suits</th><th>What to check first</th></tr>
+          <tr><td>Synapse</td><td>Teams with existing dedicated SQL pools that work and are paid for</td><td>Whether the Migration Assistant covers your pools, and what a move would buy you</td></tr>
+          <tr><td>Azure Databricks</td><td>Spark-heavy engineering teams, and teams that already run Databricks on another cloud</td><td>Who owns the clusters and the Unity Catalog; how Power BI reaches the tables</td></tr>
+          <tr><td>Fabric</td><td>BI-led teams who want one lake, one capacity bill and no infrastructure to run</td><td>The capacity size on the worst day, not the average one, and the F64 viewer-licence line</td></tr>
+        </table>
+        <p>Warehouse modelling itself, star schemas and the rest, lives in <a href="https://phoebefu6.github.io/learn-data-warehouse-with-phoebe/">Learn Data Warehouse with Phoebe</a>. Azure Databricks in depth, Delta and the lakehouse pattern live in <a href="https://phoebefu6.github.io/learn-databricks-with-phoebe/">Learn Databricks with Phoebe</a>. These pages only place the products on the map.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The platform decision argued as a loyalty test.</strong> A steering group spends three meetings on "Fabric or Databricks", with each side quoting a different Microsoft page as proof. Both sides were quoting accurately. The meeting that finally moved asked a narrower question: which team does the work, and which bill do we want to read every month? The story is a constructed composite of a common pattern.</p>
+    </div>
+  </section>
+
+  <section class="section" id="demo-1">
+    <div class="section-kicker">
+      <span class="klabel">Build-along</span>
+      <h2>Brackenmoor's Fabric map, on one sheet</h2>
+      <span class="tag demo">★ 22 min · everyone builds</span>
+    </div>
+    <p class="lede">No portal and no account. A sheet of paper, the lake from Part 1, the meter from Part 2. You place Brackenmoor's workspaces and items, draw the shortcuts, put everything on its capacity, and then mark each heavy item interactive or background, because that one label decides how Fabric spreads its load. Brackenmoor's rows are filled in below as the worked example; they are constructed. Do it for your own estate afterwards.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 258" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A hand-drawn worksheet with five columns: workspace, items, interactive or background, capacity, busiest. Three constructed Brackenmoor rows. clinic-ops: lakehouse, pipeline, report; report views interactive; bm-fabric-f64; clinic hours. finance-bi: warehouse, model, report; report views interactive; bm-fabric-f64; daily. finance-close, highlighted: pipeline, notebook; pipeline runs background; close-day F32; month-end. A yellow tab says move the close, not the whole capacity.">
+        <defs>
+          <filter id="a5dSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="59" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a5dHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a5dAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a5dH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a5dL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a5dS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+          .a5dN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+        </style>
+
+        <g filter="url(#a5dSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="30" y="24" width="820" height="152" rx="8" transform="rotate(-0.3 440 100)" fill="#FFFFFF"/>
+          <path d="M30 56 L850 56"/>
+          <path d="M170 24 L170 176 M380 24 L380 176 M620 24 L620 176 M740 24 L740 176" stroke="#C8C6C4"/>
+          <path d="M40 96 L840 96 M40 136 L840 136" stroke="#EDEBE9"/>
+          <rect x="36" y="140" width="808" height="30" rx="4" fill="#EFF6FC" stroke="#EFF6FC"/>
+          <rect x="30" y="190" width="330" height="28" rx="6" transform="rotate(0.6 195 204)" fill="#FFB900"/>
+        </g>
+
+        <text class="a5dH" x="44" y="45">workspace</text>
+        <text class="a5dH" x="184" y="45">items</text>
+        <text class="a5dH" x="394" y="45">interactive or background</text>
+        <text class="a5dH" x="634" y="45">capacity</text>
+        <text class="a5dH" x="754" y="45">busiest</text>
+        <text class="a5dL" x="44" y="81">clinic-ops</text>
+        <text class="a5dS" x="184" y="81">lakehouse, pipeline, report</text>
+        <text class="a5dS" x="394" y="81">report views interactive</text>
+        <text class="a5dS" x="634" y="81">bm-fabric-f64</text>
+        <text class="a5dS" x="754" y="81">clinic hours</text>
+        <text class="a5dL" x="44" y="121">finance-bi</text>
+        <text class="a5dS" x="184" y="121">warehouse, model, report</text>
+        <text class="a5dS" x="394" y="121">report views interactive</text>
+        <text class="a5dS" x="634" y="121">bm-fabric-f64</text>
+        <text class="a5dS" x="754" y="121">daily</text>
+        <text class="a5dL" x="44" y="160">finance-close</text>
+        <text class="a5dS" x="184" y="160">pipeline, notebook</text>
+        <text class="a5dS" x="394" y="160">pipeline runs background</text>
+        <text class="a5dS" x="634" y="160">close-day F32</text>
+        <text class="a5dS" x="754" y="160">month-end</text>
+        <text class="a5dL" x="44" y="209">Move the close, not the whole capacity</text>
+
+        <text class="a5dN" x="380" y="209">Constructed rows; the bench numbers live on b8.</text>
+        <text class="a5dN" x="30" y="244">One row per workspace. Mark what runs interactive and what runs background.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the rows are constructed for Brackenmoor; the interactive-or-background column is the part to copy</figcaption>
+    </figure>
+
+    <div class="steps">
+      <div class="step">
+        <p><strong>Draw the tenant and its one lake.</strong> One tenant box, one OneLake inside it, and the capacity beside it. There is no second lake to draw, however many departments you have; if someone asks for "our own OneLake", the answer is a workspace.</p>
+        <div class="prompt-box good"><span class="label">★ Brackenmoor's top of the map</span>Tenant:     brackenmoor.example (constructed)
+OneLake:    one, built on ADLS Gen2
+Capacity:   bm-fabric-f64 (64 CU, East US)
+Workspaces: clinic-ops, finance-bi, finance-close</div>
+      </div>
+      <div class="step">
+        <p><strong>Place the items, and draw shortcuts instead of copies.</strong> For each workspace, list the items that do real work: lakehouses, warehouses, pipelines, notebooks, semantic models, reports. Wherever an item reads data that already lives in ADLS or another cloud, draw a dashed shortcut arrow, not a copy.</p>
+        <div class="prompt-box good"><span class="label">★ clinic-ops, finished</span>Items:     lakehouse (appointments), pipeline (copy appts),
+           notebook (lab results), semantic model, report
+Shortcut:  curated tables in bmlakeprod (ADLS Gen2), read in place
+Not drawn: no shortcut to the phi container without its owner's decision
+SQL:       the lakehouse's SQL analytics endpoint is read-only</div>
+      </div>
+      <div class="step">
+        <p><strong>Mark every heavy item interactive or background.</strong> Report queries are interactive and are smoothed over at least 5 minutes. Pipeline runs are background and are smoothed over 24 hours. For anything else, check the Fabric operations page before you guess; the label decides which throttling stage hits it first.</p>
+        <div class="prompt-box good"><span class="label">★ Brackenmoor's labels</span>clinic-ops     report views        interactive   busiest in clinic hours
+finance-bi     report views        interactive   daily
+finance-close  month-end pipeline  background    one day a month, very heavy</div>
+      </div>
+      <div class="step">
+        <p><strong>Work the heavy row: finance-close.</strong> Ask what happens on the worst day, not the average one, and answer with the bench rather than a hunch.</p>
+        <div class="prompt-box good"><span class="label">★ Worked example: where finance-close should run</span>On the shared F64, normal day:   throttles nothing (peak 110.1%)
+On the shared F64, close day:    interactive rejection;
+                                 3,340 report queries delayed, 1,379 rejected
+Shrink everything to F32:        background rejection; worse, not cheaper
+Close on its own close-day F32:  throttles nothing on either capacity
+Cost:                            8,547.84 USD a month vs 8,409.60 for F64 alone
+Decision: give the close its own F32 for the close day, paused otherwise.
+(bench workload constructed; 0.18 USD per CU hour, East US, 7 December 2026;
+ re-verify before delivery)</div>
+      </div>
+      <div class="step">
+        <p><strong>Write the one sentence.</strong> In your own words, for your own heaviest job: where it runs, how Fabric spreads it, and what the alternative costs.</p>
+        <div class="prompt-box good"><span class="label">★ The sentence, with tonight's numbers</span>Our month-end close is background work; on the shared F64 it pushes
+report users into rejection, and on its own close-day F32 it throttles
+nothing for 138.24 USD a month more (bench, constructed workload).</div>
+      </div>
+    </div>
+
+    <div class="prompt-box bad"><span class="label">✗ The map that ends in a two-hour outage at month end</span>one workspace for everyone
+the close job on the shared F64, scheduled for 09:00
+size the capacity from last week's average</div>
+
+    <div class="callout tip">
+      <p><strong>Ask "interactive or background?" before "which SKU?".</strong> The same CU-seconds hurt very differently depending on how Fabric smooths them. Knowing which of your heavy items are background tells you whether a bigger capacity, a separate one, or a different hour is the fix.</p>
+    </div>
+  </section>
+
+  <section class="section" id="exercise">
+    <div class="section-kicker">
+      <span class="klabel">Homework</span>
+      <h2>Before session 6</h2>
+      <span class="tag exercise">30 min</span>
+    </div>
+    <ol>
+      <li><strong>Find your capacity.</strong> Ask which Fabric capacity your workspaces sit on, its F SKU and region, and whether anyone pauses it. If it is below F64, count how many report viewers need a Pro or Premium Per User licence.</li>
+      <li><strong>Find your copies.</strong> List every lakehouse or warehouse that holds a copy of data that also lives in ADLS or another cloud. Mark each one "could be a shortcut" or "needs to be a copy, because".</li>
+      <li><strong>Find your heaviest day.</strong> Ask which item runs heaviest at month end, whether it is interactive or background, and which workspace and capacity it shares. Compare it with the worked example above.</li>
+      <li><strong>Write down your Synapse and Databricks position.</strong> In two sentences, using only what Microsoft's pages say today: what you run now, and what would make you move. Bring it to session 6, where every one of these choices becomes a line on the bill.</li>
+    </ol>
+  </section>
+
+  <section class="section" id="quiz">
+    <div class="section-kicker">
+      <span class="klabel">Check yourself</span>
+      <h2>Three questions</h2>
+    </div>
+    <p>Clear all three and leader session 5 gets stamped in your passport.</p>
+
+    <div class="quiz-q" data-answer="1">
+      <p class="qtext">1 · Brackenmoor's finance team asks for "our own OneLake, separate from clinic operations". How many OneLakes does a tenant get?</p>
+      <button class="qopt" type="button">A · One per workspace, so finance can have its own</button>
+      <button class="qopt" type="button">B · One: separation comes from workspaces, not from a second lake</button>
+      <button class="qopt" type="button">C · One per capacity, so a second capacity brings a second lake</button>
+      <button class="qopt" type="button">D · One per Azure subscription</button>
+      <p class="qwhy">"Each tenant gets one unified OneLake", and the OneLake overview adds that you "can't delete OneLake or create multiple OneLakes". Finance gets its own workspace inside the one lake.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="3">
+      <p class="qtext">2 · Over what period does Fabric smooth a background operation, such as the month-end close pipeline?</p>
+      <button class="qopt" type="button">A · One 30-second timepoint, all at once</button>
+      <button class="qopt" type="button">B · At least 5 minutes, like a report query</button>
+      <button class="qopt" type="button">C · 60 minutes</button>
+      <button class="qopt" type="button">D · 24 hours</button>
+      <p class="qwhy">Background operations are smoothed over 24 hours; interactive operations over at least 5 minutes. That is why a huge background job rarely throttles on its own, and why it can still push a shared capacity into throttling when it adds a steady load to an already busy day.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="2">
+      <p class="qtext">3 · On the capacity bench, Brackenmoor moves the month-end close onto its own close-day F32 and keeps the F64. What happens?</p>
+      <button class="qopt" type="button">A · Report queries are still rejected, but fewer of them</button>
+      <button class="qopt" type="button">B · Nothing throttles, and it costs less than the F64 alone</button>
+      <button class="qopt" type="button">C · Nothing throttles on either capacity, at 8,547.84 USD a month against 8,409.60 for the F64 alone</button>
+      <button class="qopt" type="button">D · The F32 reaches background rejection on the close day</button>
+      <p class="qwhy">The split rung throttles nothing on either capacity, with peaks of 110.1% and 75.0%. It costs 138.24 USD a month more than the F64 alone, because the F32 runs only for the close day. Workload constructed; prices at 0.18 USD per CU hour, re-verify before delivery.</p>
+    </div>
+
+    <p class="quiz-score"></p>
+  </section>
+
+  <section class="section" id="official">
+    <div class="section-kicker">
+      <span class="klabel">Sources covered</span>
+      <h2>What this session teaches, and where it came from</h2>
+    </div>
+    <div class="covered">
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Fabric as SaaS; one OneLake per tenant; no Azure account needed</span><span class="note">What is Microsoft Fabric, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">OneLake hierarchy, Delta Parquet or Iceberg tables, capacity tied to a region</span><span class="note">OneLake overview, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Lakehouse, the read-only SQL analytics endpoint, default semantic models since 5 September 2025</span><span class="note">Lakehouse overview, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Shortcuts and their external targets</span><span class="note">OneLake shortcuts, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">F SKUs F2 to F8192, F64 and P1, the viewer-licence line</span><span class="note">Fabric licenses, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Timepoints, smoothing and the four throttling stages</span><span class="note">Understand capacity throttling and smoothing (updated 20 November 2026), Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">The Fabric price, F64 and F32 per hour</span><span class="note">Azure Retail Prices API, East US pay-as-you-go, retrieved 7 December 2026; the 730-hour month is a derived convention. Re-verify before delivery</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Synapse status, the migration paths, Data Factory "next generation", Azure Databricks</span><span class="note">What is Azure Synapse Analytics; Fabric migration; Azure Data Factory introduction; Azure Databricks introduction, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">The month-end close on the capacity bench</span><span class="note">Computed by the capacity simulator in builder session 8; JavaScript and Python agree. Interactive smoothing modelled at the 5-minute minimum</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">Brackenmoor Clinics, its workload and the three real-world stories</span><span class="note">Constructed: a fictional clinic network and composites of common patterns</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">Synapse Data Explorer retirement</span><span class="note">Reported in search results only; not read on a Microsoft page</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">When you would still pick each path</span><span class="note">Our reading of the product pages, not Microsoft guidance</span></div>
+    </div>
+    <p class="mono" style="margin-top:14px">Every fact on this page, and its verification tier, is recorded in the course's source map.</p>
+  </section>
+
+  <section class="cheat" id="cheatsheet">
+    <h3>Leader session 5 cheat sheet <span>· pin this</span></h3>
+    <div class="grid-2">
+      <div class="cheat-item"><b>The lake</b><span>One OneLake per tenant, built on ADLS Gen2. Tenant, workspaces, items. Tables in Delta Parquet or Iceberg.</span></div>
+      <div class="cheat-item"><b>Shortcuts</b><span>Point at ADLS Gen2, S3, Google Cloud Storage, Dataverse and more. Read in place, do not copy.</span></div>
+      <div class="cheat-item"><b>The meter</b><span>F2 to F8192; the number is the CUs. F64 = P1. Below F64, viewers need Pro, PPU or a trial.</span></div>
+      <div class="cheat-item"><b>Smoothing</b><span>30-second timepoints. Interactive over at least 5 minutes, background over 24 hours.</span></div>
+      <div class="cheat-item"><b>Throttling</b><span>Up to 10 min protected, then interactive delayed, over 60 min interactive rejected, over 24 h background rejected.</span></div>
+      <div class="cheat-item"><b>The open question</b><span>Arrows point into Fabric; Synapse has no retirement date; Databricks stays first-party. Teach it, do not settle it.</span></div>
+    </div>
+  </section>
+
+  <div class="callout next">
+    <span class="nx-pill">Next session</span>
+    <p>Every choice on tonight's map lands on a bill. Session 6 reads that bill line by line: budgets that warn but never stop anything, tags that resources do not inherit, reservations and pausing for Fabric, and Brackenmoor's whole platform drawn on one page with an owner and a meter for every box.</p>
+  </div>
+
+  <footer class="pagefoot">
+    <span>Leader session 5 of 6 · learn-azure-with-phoebe · by Phoebe Fu &nbsp;·&nbsp; 📚 <a href="https://phoebefu6.github.io/learn-with-phoebe/">Learn with Phoebe ↗</a></span>
+    <span><a href="a4-where-the-data-lives.html">← Prev: Where the data lives</a> &nbsp;·&nbsp; <a href="a6-the-bill-behind-every-choice.html">Next: The bill behind every choice →</a></span>
+  </footer>
+
+</main>
+
+<script src="../assets/app.js?v=3"></script>
+</body>
+</html>

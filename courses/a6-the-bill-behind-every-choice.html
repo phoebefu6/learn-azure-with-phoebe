@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- social:start -->
+<meta name="description" content="Leader session 6 of 6. The bill behind every choice: budgets that alarm but never brake, tags that do not inherit, reservations and savings plans, pausing a Fabric capacity, and Brackenmoor's whole platform on one page.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Learn with Phoebe">
+<meta property="og:title" content="The bill behind every choice - learn azure with phoebe">
+<meta property="og:description" content="Leader session 6 of 6. A budget is an alarm, not a brake. Fabric F64 is 11.52 USD an hour at 0.18 USD per CU hour; re-verify before delivery.">
+<meta property="og:url" content="https://phoebefu6.github.io/learn-azure-with-phoebe/courses/a6-the-bill-behind-every-choice.html">
+<meta property="og:image" content="https://phoebefu6.github.io/learn-azure-with-phoebe/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="The bill behind every choice - learn azure with phoebe">
+<meta name="twitter:description" content="Leader session 6 of 6. Budgets, tags, commitments, pausing Fabric, and the platform on one page.">
+<meta name="twitter:image" content="https://phoebefu6.github.io/learn-azure-with-phoebe/assets/og-cover.png">
+<!-- social:end -->
+<title>Leader session 6 · The bill behind every choice - learn azure with phoebe</title>
+<link rel="stylesheet" href="../assets/style.css?v=6">
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="wrap">
+    <span class="crumb"><a href="../index.html">learn-azure-with-phoebe</a> / Leader session 6 of 6</span>
+    <button class="btn" id="toggle-all" type="button">Expand all</button>
+    <button class="btn primary" id="zoom-toggle" type="button">Projector zoom: off</button>
+  </div>
+</div>
+
+<header class="masthead">
+  <div class="wrap">
+    <div class="eyebrow">Learn Azure with Phoebe · Leader track · Session 6 of 6</div>
+    <h1>The bill behind <span class="accent">every choice</span></h1>
+    <p class="sub">Five sessions drew the tree, the front door, the access rules, the stores and Fabric. Every one of those choices lands on an invoice. Tonight we read the bill the way a data leader has to: what a budget actually does when it is crossed, why a tag on a resource group never reaches the storage account inside it, which commitment is a discount and which is a promise you cannot take back, what pausing a Fabric capacity costs at the moment you pause, and Brackenmoor's whole platform on one page with an owner and a budget on every subscription.</p>
+    <div class="chip-row">
+      <span class="chip level">🔴 Capstone</span>
+      <span class="chip audience">Data and AI leaders, managers, architects</span>
+      <span class="chip audience">No code, no account</span>
+      <span class="chip time">45 min</span>
+    </div>
+    <div class="agenda">
+      <span class="a1" style="flex:1">0-3 · Welcome</span>
+      <span class="a2" style="flex:4">3-18 · Budgets, commitments, the platform</span>
+      <span class="a3" style="flex:5">18-40 · Build-along: Brackenmoor's platform one-pager</span>
+      <span class="a4" style="flex:1">40-45 · Q&amp;A</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="section" id="intro">
+    <div class="section-kicker">
+      <span class="klabel">Part 0</span>
+      <h2>Where we start</h2>
+    </div>
+    <p class="lede">In leader session 1 you wrote one sentence: Fabric F64 is 11.52 USD an hour at 0.18 USD per CU hour. Tonight that sentence meets the rest of the bill. Azure gives a data leader four levers on cost, and each one is easy to misread: a budget watches but does not stop anything, a tag labels one thing and nothing below it, a commitment trades flexibility for a discount, and a pause stops the meter but settles what was already smoothed. We close the leader track by putting all six sessions on one page for Brackenmoor Clinics, the constructed clinic network we have followed since session 1, and then for your own estate.</p>
+
+    <div class="legend">
+      <span class="pill">🎫 Clear all three quiz questions to stamp your passport</span>
+      <span class="pill">Live = presented in the 45 minutes</span>
+      <span class="pill">Self-study = the full depth, after class</span>
+      <span class="pill">★ Build-along = you make the artifact</span>
+    </div>
+
+    <div class="callout win">
+      <p><strong>★ What you walk out with tonight.</strong> A one-page platform sheet: every subscription with its owner, its main meter and its budget, plus the one Fabric decision written down with its number. For Brackenmoor that decision comes from the builder track's capacity bench, and the price behind it is 0.18 USD per CU hour (East US pay-as-you-go, Azure Retail Prices API, 7 December 2026; re-verify before delivery).</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-1">
+    <div class="section-kicker">
+      <span class="klabel">Part 1 · covers Cost Management, budgets and tags</span>
+      <h2>An alarm on the subscription, a label on each resource</h2>
+      <span class="tag concept">6 min live</span>
+    </div>
+    <p class="lede">Cost Management is where the bill becomes readable, and its two everyday tools are budgets and tags. A budget sets an amount for a scope, such as the bm-data-prod subscription, and sends alerts as spending crosses thresholds you choose. A tag is a key-value pair, such as <code>cost-center: data</code>, written onto a resource, resource group or subscription so the bill can be grouped by it. Both are worth having. Both are misread in the same direction: people expect them to do more than they do.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 414" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Top: a budget on the constructed bm-data-prod subscription. A spend bar runs past three thresholds at 50, 80 and 100 percent of the budget, each of which sends an alert, and ends at 118 percent. A highlighted box quotes Microsoft: resources are not affected and consumption is not stopped; storage, SQL and AI deployments keep running. Bottom: three boxes, the subscription bm-data-prod and the resource group rg-lake both tagged cost-center data, and the storage account bmlakeprod with no tag. Dashed arrows between them are blocked: tags are not inherited.">
+        <defs>
+          <filter id="a6aSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="61" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a6aHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a6aAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a6aH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a6aL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a6aS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+          .a6aB { font: 800 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #7A4F00; }
+          .a6aA { font: 700 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #003E73; }
+          .a6aN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="a6aH" x="30" y="26">A BUDGET ON BM-DATA-PROD (CONSTRUCTED): THE ALARM RINGS, THE METER KEEPS RUNNING</text>
+
+        <g filter="url(#a6aSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="30" y="44" width="520" height="200" rx="10" transform="rotate(-0.3 290 144)" fill="#FFFFFF"/>
+          <rect x="60" y="140" width="401" height="30" rx="4" fill="url(#a6aHc)"/>
+          <path d="M230 128 L230 182 M332 128 L332 182" stroke="#003E73"/>
+          <path d="M400 128 L400 182" stroke="#003E73" stroke-width="3"/>
+          <rect x="580" y="60" width="270" height="70" rx="10" transform="rotate(1 715 95)" fill="#FFB900"/>
+          <path d="M556 150 L640 136" marker-end="url(#a6aAr)"/>
+          <rect x="580" y="166" width="270" height="78" rx="10" transform="rotate(-0.8 715 205)" fill="#EFF6FC"/>
+          <rect x="40" y="296" width="220" height="50" rx="8" transform="rotate(-0.8 150 321)" fill="#EFF6FC"/>
+          <rect x="330" y="296" width="220" height="50" rx="8" transform="rotate(0.7 440 321)" fill="#EFF6FC"/>
+          <rect x="620" y="296" width="230" height="50" rx="8" transform="rotate(-0.6 735 321)" fill="#FFFFFF"/>
+          <path d="M264 321 L326 321 M554 321 L616 321" stroke-dasharray="6 5" marker-end="url(#a6aAr)"/>
+          <path d="M295 309 L295 333 M585 309 L585 333" stroke-width="3"/>
+        </g>
+
+        <text class="a6aH" x="50" y="70">Budget on bm-data-prod, up to five thresholds</text>
+        <text class="a6aS" x="50" y="88">evaluated every 24 hours; cost data typically 8-24 hours behind</text>
+        <text class="a6aA" x="230" y="120" text-anchor="middle">50%</text>
+        <text class="a6aA" x="332" y="120" text-anchor="middle">80%</text>
+        <text class="a6aA" x="400" y="120" text-anchor="middle">100%</text>
+        <text class="a6aB" x="468" y="160">118%</text>
+        <text class="a6aS" x="230" y="198" text-anchor="middle">alert sent</text>
+        <text class="a6aS" x="332" y="198" text-anchor="middle">alert sent</text>
+        <text class="a6aS" x="400" y="214" text-anchor="middle">alert sent</text>
+        <text class="a6aA" x="50" y="232">spend this month against the budget (thresholds constructed)</text>
+        <text class="a6aL" x="596" y="92">"Resources aren't affected, and</text>
+        <text class="a6aL" x="596" y="112">your consumption isn't stopped"</text>
+        <text class="a6aL" x="596" y="190">Still running at 118%</text>
+        <text class="a6aS" x="596" y="208">storage, SQL, the AI deployment</text>
+        <text class="a6aS" x="596" y="226">the alert is an email, not a brake</text>
+
+        <text class="a6aH" x="30" y="280">TAGS SIT ON EACH THING YOU TAG; THEY DO NOT FLOW DOWN</text>
+        <text class="a6aL" x="56" y="317">bm-data-prod</text>
+        <text class="a6aS" x="56" y="335">cost-center: data</text>
+        <text class="a6aL" x="346" y="317">rg-lake</text>
+        <text class="a6aS" x="346" y="335">cost-center: data</text>
+        <text class="a6aL" x="636" y="317">bmlakeprod</text>
+        <text class="a6aS" x="636" y="335">no tag, unless set on it</text>
+        <text class="a6aA" x="295" y="362" text-anchor="middle">not inherited</text>
+        <text class="a6aA" x="585" y="362" text-anchor="middle">not inherited</text>
+
+        <text class="a6aN" x="30" y="384">"Resources don't inherit the tags you apply to a resource group or a subscription."</text>
+        <text class="a6aN" x="30" y="402">Tags go on resources, resource groups and subscriptions, never on management groups.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the yellow box is the sentence to remember: crossing a budget sends mail, it never stops a resource</figcaption>
+    </figure>
+
+    <details class="card" open>
+      <summary><span class="mode live">Live</span>A budget is an alarm, not a brake<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The Create budgets page is plain about what happens when you cross a line: "Notifications are triggered when the budget thresholds are exceeded. Resources aren't affected, and your consumption isn't stopped." Nothing switches off at 100%. The storage account keeps its bytes, the SQL database keeps serving, and a Fabric capacity left running keeps billing.</p>
+        <p>The alarm is also late. "Cost and usage data is typically available within 8-24 hours and budgets are evaluated against these costs every 24 hours." So the email that says you crossed 80% describes yesterday, at best. A budget can carry up to five thresholds, on actual or forecasted cost; a forecast alert is the only one that warns before the money is spent. If you want something to happen when a threshold fires, the alert can call an action group that runs automation, but that automation is something your team builds and tests; the budget itself does nothing to a resource.</p>
+        <p>The practical rule for a data leader: one budget per subscription, because the subscription is where the bill attaches (leader session 1), and a named person on the alert list who will act on it. A budget on the whole tenant tells you the total is high and nothing about where.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Tags: what they carry and what they must not<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Tags are key-value pairs, and the Tag resources page lists where they go: resources, resource groups and subscriptions, not management groups. The line that surprises most teams: "Resources don't inherit the tags you apply to a resource group or a subscription." Tag <code>rg-lake</code> with <code>cost-center: data</code> and the storage account inside it still shows up untagged on the bill. If you want inheritance, the same page points to tag policies, which apply the tag for you; Azure Policy itself was leader session 3's subject.</p>
+        <p>Tags earn their place on the bill: group costs by cost center, by environment, by owner. They are not a place for secrets: "Tags are stored as plain text. Do not add sensitive values to tags." For Brackenmoor that becomes a hard rule. The <code>phi</code> container holds sensitive patient data, and a tag such as <code>case: &lt;patient reference&gt;</code> would copy a patient reference into billing exports, cost reports and every tool that reads them. Never a patient reference in a tag, a resource name or a budget name.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The budget alert everyone muted.</strong> A data platform sets one budget on its production subscription with alerts at 50%, 80% and 100%, sent to a shared mailbox. The first month the 50% alert arrives mid-month and someone checks it. By month three the alerts arrive every month, nobody owns the mailbox, and a mail rule files them away. Then a capacity left on through a long weekend pushes the subscription well past 100%, and the alert sits unread next to the twelve before it. The budget worked exactly as documented: it sent mail and stopped nothing. The story is a constructed composite of a common pattern.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-2">
+    <div class="section-kicker">
+      <span class="klabel">Part 2 · covers reservations, savings plans and Fabric pay-as-you-go vs reserved vs pause</span>
+      <h2>A discount, a promise, or the meter by the second</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">There are three ways to pay for the same compute. Pay-as-you-go costs the most per hour and commits you to nothing. A reservation commits you to a specific resource, size and region for one or three years, in return for the deepest discount. A savings plan commits you to a fixed hourly spend for one or three years that can float across services and regions, with a smaller discount and no way out. For Fabric there is a fourth lever that the others do not have: you can pause the capacity, and the bill tells you exactly what that costs.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 420" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three lanes on a timeline. Pay-as-you-go: short separate blocks, billed only while running, per second with a one-minute minimum for Fabric. Reservation: one long bar for one or three years, up to 72 percent off pay-as-you-go prices, a billing discount only, and for Fabric not covering storage or networking. Savings plan: one long bar of fixed hourly spend for one or three years that cannot be canceled or refunded, and unused commitment for an hour expires. Below, pausing the constructed bm-fabric-f64 capacity: the remaining smoothed background usage, spread over the next 24 hours, is added to the bill at the moment of the pause, highlighted.">
+        <defs>
+          <filter id="a6bSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="67" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a6bHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a6bAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a6bH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a6bL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a6bS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+          .a6bA { font: 700 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #003E73; }
+          .a6bN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="a6bH" x="30" y="26">THREE WAYS TO PAY FOR THE SAME CAPACITY, AND WHAT A PAUSE ADDS</text>
+        <text class="a6bA" x="270" y="64">billed only while it runs</text>
+
+        <g filter="url(#a6bSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="270" y="74" width="60" height="28" rx="4" transform="rotate(-2 300 88)" fill="#EFF6FC"/>
+          <rect x="350" y="74" width="90" height="28" rx="4" transform="rotate(1.5 395 88)" fill="#EFF6FC"/>
+          <rect x="470" y="74" width="40" height="28" rx="4" transform="rotate(-1 490 88)" fill="#EFF6FC"/>
+          <rect x="540" y="74" width="120" height="28" rx="4" transform="rotate(1 600 88)" fill="#EFF6FC"/>
+          <rect x="690" y="74" width="70" height="28" rx="4" transform="rotate(-1.5 725 88)" fill="#EFF6FC"/>
+          <rect x="790" y="74" width="50" height="28" rx="4" transform="rotate(2 815 88)" fill="#EFF6FC"/>
+          <rect x="270" y="140" width="580" height="28" rx="6" transform="rotate(-0.3 560 154)" fill="#EFF6FC"/>
+          <rect x="270" y="206" width="580" height="28" rx="6" transform="rotate(0.3 560 220)" fill="#E5FAFF"/>
+          <path d="M270 262 L850 262" marker-end="url(#a6bAr)"/>
+          <rect x="40" y="326" width="360" height="36" rx="4" fill="url(#a6bHc)"/>
+          <path d="M400 318 L400 374" stroke="#003E73" stroke-width="3"/>
+          <path d="M410 352 L462 352" marker-end="url(#a6bAr)"/>
+          <rect x="470" y="322" width="380" height="52" rx="10" transform="rotate(-0.6 660 348)" fill="#FFB900"/>
+        </g>
+
+        <text class="a6bL" x="30" y="84">Pay-as-you-go</text>
+        <text class="a6bS" x="30" y="100">Fabric: per second,</text>
+        <text class="a6bS" x="30" y="114">one-minute minimum</text>
+        <text class="a6bL" x="30" y="150">Reservation</text>
+        <text class="a6bS" x="30" y="166">1 or 3 years</text>
+        <text class="a6bS" x="30" y="180">a billing discount only</text>
+        <text class="a6bS" x="286" y="159">"up to 72%" off pay-as-you-go prices</text>
+        <text class="a6bS" x="560" y="159">Fabric: not storage or networking</text>
+        <text class="a6bL" x="30" y="216">Savings plan</text>
+        <text class="a6bS" x="30" y="232">fixed hourly spend</text>
+        <text class="a6bS" x="30" y="246">one or three years</text>
+        <text class="a6bS" x="286" y="225">"can't be canceled or refunded"</text>
+        <text class="a6bS" x="560" y="225">an unused hour expires</text>
+        <text class="a6bA" x="270" y="282">time, not to scale</text>
+
+        <text class="a6bH" x="30" y="312">PAUSING BM-FABRIC-F64: THE SMOOTHED TAIL LANDS ON THE BILL AT ONCE</text>
+        <text class="a6bA" x="408" y="332">pause</text>
+        <text class="a6bL" x="486" y="344">remaining smoothed usage is added to the bill</text>
+        <text class="a6bL" x="486" y="364">"Resuming your capacity also resumes billing."</text>
+        <text class="a6bS" x="40" y="384">background work smoothed over the next 24 hours</text>
+
+        <text class="a6bN" x="30" y="408">F64 pay-as-you-go: 11.52 USD an hour (0.18 USD per CU hour, East US). Re-verify before delivery.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - commitments trade flexibility for a discount; the yellow box is the part of a pause that still reaches the bill</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Fabric prices, as retrieved<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The Azure Retail Prices API is public and needs no key. Read on 7 December 2026 for East US, it lists Fabric capacity pay-as-you-go at 0.18 USD per CU hour. An F SKU's number is its capacity units, so:</p>
+        <table class="clean">
+          <tr><th>Capacity</th><th>Per hour, pay-as-you-go</th><th>Where the number comes from</th></tr>
+          <tr><td>F64</td><td>11.52 USD</td><td>64 CU x 0.18 USD, Retail Prices API</td></tr>
+          <tr><td>F32</td><td>5.76 USD</td><td>32 CU x 0.18 USD, Retail Prices API</td></tr>
+          <tr><td>F64, a month left running</td><td>8,409.60 USD</td><td>x 730 hours: a common convention, our derivation, not Microsoft's</td></tr>
+          <tr><td>Reservation items</td><td>938 USD "1 Year", 2,814 USD "3 Years"</td><td>Listed by the API with unit "1 Hour"; reading them as per CU per term is ours (reported)</td></tr>
+        </table>
+        <p>Be honest about that last row in any budget meeting. The API lists the two reservation items, but its unit field says "1 Hour", which does not match a term price. Reading them as a price per CU for the whole term is our interpretation, so treat any reserved-versus-pay-as-you-go comparison built on them as reported, not read at source. Before anyone signs, price the reservation in the portal for your own region. The Save costs with Fabric capacity reservations page also confirms the billing grain: "Azure bills per second with a one-minute minimum." Prices change: re-verify before delivery.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Pausing is not free at the moment you pause<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Fabric smooths background work, such as a pipeline or a notebook run, across the following 24 hours, so a capacity always carries a tail of usage it has not yet billed. The Pause and resume page says that pausing sums that remaining smoothed usage, and any overage, onto the bill at once. The pause saves the hours that follow, not the work already done. And: "Resuming your capacity also resumes billing."</p>
+        <p>What a pause does not touch is reported, not quoted. The pause page does not say that storage keeps billing; we infer it from the Fabric capacity reservations page, which says a reservation "doesn't cover storage or networking charges", so OneLake storage sits on its own meter. Treat "storage still bills while paused" as derived and check your own bill.</p>
+        <p>The commitments in one paragraph. Reservations are "one-year or three-year plans", save "up to 72% from pay-as-you-go prices", and "provide a billing discount and don't affect the runtime state of your resources". A Fabric reservation is bought "in one CU increments", for one or three years, and the discount is applied hourly: hours you do not use do not carry over. A savings plan is a fixed hourly spend "for a one-year or three-year term"; "Unused commitment for an hour expires and doesn't roll over", and "Savings plan purchases can't be canceled or refunded." The order that protects you: a month of real usage data first, then decide what is steady enough to commit.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The reservation bought in week two.</strong> A team moving its reporting to Fabric sees the pay-as-you-go line in the first fortnight and buys a three-year reservation at the size of its launch capacity to stop the bleeding. Two months later the month-end close proves the capacity is too small on one day a month and too big on the other twenty-nine. The discount is real; the size it locked in is wrong, and only one of those is easy to change. The story is a constructed composite of a common pattern.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-3">
+    <div class="section-kicker">
+      <span class="klabel">Part 3 · covers Brackenmoor's platform on one page</span>
+      <h2>Six sessions, one drawing, one owner per box</h2>
+      <span class="tag concept">4 min live</span>
+    </div>
+    <p class="lede">Put the six leader sessions together and Brackenmoor's platform fits on one page. The Entra ID tenant on top (session 2), management groups and subscriptions in the middle (session 1), role assignments flowing down them (session 3), the lake, the SQL database and the vault in bm-data-prod (session 4), the Fabric capacity and its workspaces in bm-bi-prod (session 5), and on every subscription a named owner and a budget (tonight). The drawing below is constructed; the shape is the part to copy.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 436" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Reference architecture of the constructed Brackenmoor Clinics. At the top the Entra ID tenant brackenmoor.example; budgets attach per subscription. Below it three management groups: platform, owned by amara for policy and identity, data and sandbox. Under data: bm-data-prod, owner jonah the data-eng lead, holding Key Vault bm-kv, Azure SQL bm-appts, the storage account bmlakeprod with containers raw, curated and phi, and the Azure OpenAI resource bm-aoai. The managed identity mi-ingest, user-assigned, points into bmlakeprod, and mi-letters, the system-assigned identity of the letter app, points from bm-aoai to bmlakeprod. Also under data: bm-bi-prod, owner the bi-analysts lead, holding the Fabric capacity bm-fabric-f64 at 11.52 USD an hour, highlighted, with workspaces clinic-ops, finance-bi and finance-close. Under sandbox: bm-data-dev with bmlakedev in rg-lake, owner still to name.">
+        <defs>
+          <filter id="a6cSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="71" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a6cHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a6cAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a6cH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a6cL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a6cS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+          .a6cB { font: 800 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #7A4F00; }
+          .a6cW { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #FFFFFF; }
+          .a6cA { font: 700 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #003E73; }
+          .a6cN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+        </style>
+
+        <g filter="url(#a6cSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="290" y="40" width="300" height="34" rx="8" transform="rotate(-0.5 440 57)" fill="#003E73" stroke="#003E73"/>
+          <path d="M440 76 L440 84 M140 84 L775 84 M140 84 L140 94 M440 84 L440 94 M775 84 L775 94"/>
+          <rect x="60" y="96" width="160" height="30" rx="8" transform="rotate(0.6 140 111)" fill="#EFF6FC"/>
+          <rect x="340" y="96" width="200" height="30" rx="8" transform="rotate(-0.5 440 111)" fill="#EFF6FC"/>
+          <rect x="690" y="96" width="170" height="30" rx="8" transform="rotate(0.5 775 111)" fill="#EFF6FC"/>
+          <path d="M440 128 L440 148 M230 148 L560 148 M230 148 L230 164 M560 148 L560 164 M775 128 L775 164"/>
+          <rect x="40" y="166" width="380" height="230" rx="10" transform="rotate(-0.3 230 281)" fill="#FFFFFF"/>
+          <rect x="56" y="220" width="160" height="46" rx="6" transform="rotate(1.2 136 243)" fill="#EFF6FC"/>
+          <rect x="256" y="220" width="160" height="46" rx="6" transform="rotate(-1 336 243)" fill="#EFF6FC"/>
+          <rect x="56" y="280" width="160" height="46" rx="6" transform="rotate(-0.8 136 303)" fill="#EFF6FC"/>
+          <rect x="256" y="280" width="160" height="46" rx="6" transform="rotate(1 336 303)" fill="#EFF6FC"/>
+          <path d="M254 303 L220 303" marker-end="url(#a6cAr)"/>
+          <rect x="56" y="352" width="160" height="26" rx="6" transform="rotate(-1.5 136 365)" fill="#50E6FF"/>
+          <path d="M136 350 L136 330" marker-end="url(#a6cAr)"/>
+          <rect x="440" y="166" width="240" height="230" rx="10" transform="rotate(0.3 560 281)" fill="#FFFFFF"/>
+          <rect x="456" y="220" width="208" height="50" rx="8" transform="rotate(-0.8 560 245)" fill="#FFB900"/>
+          <rect x="456" y="284" width="208" height="26" rx="6" transform="rotate(0.6 560 297)" fill="#EFF6FC"/>
+          <rect x="456" y="316" width="208" height="26" rx="6" transform="rotate(-0.6 560 329)" fill="#EFF6FC"/>
+          <rect x="456" y="348" width="208" height="26" rx="6" transform="rotate(0.5 560 361)" fill="#EFF6FC"/>
+          <rect x="700" y="166" width="150" height="230" rx="10" transform="rotate(-0.4 775 281)" fill="#FFFFFF"/>
+          <rect x="714" y="220" width="122" height="46" rx="6" transform="rotate(1.5 775 243)" fill="#EFF6FC"/>
+        </g>
+
+        <text class="a6cW" x="314" y="62">Entra ID tenant brackenmoor.example</text>
+        <text class="a6cA" x="606" y="62">budgets attach per subscription</text>
+        <text class="a6cL" x="76" y="116">MG platform</text>
+        <text class="a6cL" x="410" y="116">MG data</text>
+        <text class="a6cL" x="728" y="116">MG sandbox</text>
+        <text class="a6cS" x="60" y="146">policy, identity: amara</text>
+
+        <text class="a6cH" x="56" y="188">bm-data-prod</text>
+        <text class="a6cS" x="56" y="206">owner: jonah, data-eng lead</text>
+        <text class="a6cL" x="68" y="240">bm-kv</text>
+        <text class="a6cS" x="68" y="257">Key Vault</text>
+        <text class="a6cL" x="268" y="240">bm-appts</text>
+        <text class="a6cS" x="268" y="257">Azure SQL, rg-sql</text>
+        <text class="a6cL" x="68" y="300">bmlakeprod</text>
+        <text class="a6cS" x="68" y="317">raw, curated, phi</text>
+        <text class="a6cL" x="268" y="300">bm-aoai</text>
+        <text class="a6cS" x="268" y="317">mi-letters (system)</text>
+        <text class="a6cL" x="72" y="370">mi-ingest (user)</text>
+        <text class="a6cS" x="256" y="370">arrows: who signs in</text>
+
+        <text class="a6cH" x="456" y="188">bm-bi-prod</text>
+        <text class="a6cS" x="456" y="206">owner: bi-analysts lead</text>
+        <text class="a6cL" x="472" y="242">bm-fabric-f64</text>
+        <text class="a6cL" x="472" y="260">F64, 11.52 USD an hour</text>
+        <text class="a6cL" x="472" y="302">clinic-ops</text>
+        <text class="a6cL" x="472" y="334">finance-bi</text>
+        <text class="a6cL" x="472" y="366">finance-close</text>
+
+        <text class="a6cH" x="714" y="188">bm-data-dev</text>
+        <text class="a6cB" x="714" y="206">owner: to name</text>
+        <text class="a6cL" x="726" y="240">bmlakedev</text>
+        <text class="a6cS" x="726" y="257">rg-lake</text>
+
+        <text class="a6cN" x="30" y="420">Constructed. One owner and one budget per subscription; the yellow box is the one hourly meter.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - every box has an owner except one; the yellow capacity is the line on the bill that moves fastest</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Who owns which subscription<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The owner of a subscription is the person who answers two questions: why did the bill jump, and why can this person see that data. Brackenmoor's table is constructed, but every row reuses a person or group from earlier sessions.</p>
+        <table class="clean">
+          <tr><th>Scope</th><th>Owner (constructed)</th><th>Answers for</th></tr>
+          <tr><td>MG platform</td><td>amara, platform-admins</td><td>Policy, identity, the management group tree itself</td></tr>
+          <tr><td>bm-data-prod</td><td>jonah, data-eng lead</td><td>The lake, bm-appts, bm-kv, bm-aoai, and the budget that covers them</td></tr>
+          <tr><td>bm-bi-prod</td><td>The bi-analysts lead, with lena as the day-to-day contact</td><td>bm-fabric-f64 and its three workspaces; the one hourly meter</td></tr>
+          <tr><td>bm-data-dev</td><td>Still to name</td><td>Found empty in session 1 and still empty: the first action on tonight's sheet</td></tr>
+        </table>
+        <p>Notice who is not on it: ravi, the contractor, owns nothing, and kofi's AI team works inside bm-data-prod rather than holding its own subscription. Both are choices worth writing down, because the next reorganisation will ask.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>TCO today<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Older material sends you to the Azure TCO calculator to compare running on-premises with running on Azure. On 7 December 2026 the old calculator URL redirected to a Tech Community FinOps blog post, which recommends that the "Azure Migrate business case feature should be the preferred approach". Whether the calculator is officially retired is not something that post says, so treat it as reported: the link moved, and Microsoft's own blog points to the Azure Migrate business case. For a data platform, the honest TCO is the one-pager you build tonight plus a month of real usage data.</p>
+        <p>One line on how the drawing gets built: in production these subscriptions, groups and budgets should be declared as code rather than clicked. Bicep is Microsoft's own language for it; the cross-cloud way is in <a href="https://phoebefu6.github.io/learn-terraform-with-phoebe/">Learn Terraform with Phoebe</a>.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The architecture slide with no names on it.</strong> A data platform review shows a clean diagram: tenant, subscriptions, lake, warehouse, AI service, arrows in every direction. Someone asks who owns the development subscription that costs more than production this quarter. Nobody on the call does. The diagram was accurate; it simply drew things and not people. The story is a constructed composite of a common pattern.</p>
+    </div>
+  </section>
+
+  <section class="section" id="demo-1">
+    <div class="section-kicker">
+      <span class="klabel">Build-along</span>
+      <h2>Brackenmoor's platform, on one page</h2>
+      <span class="tag demo">★ 22 min · everyone builds</span>
+    </div>
+    <p class="lede">Take the scope-tree sheet from leader session 1 and finish it. Five columns: the subscription, its owner, its main meter, its budget with thresholds, and the one Fabric decision. Brackenmoor's rows are worked below; they are constructed, except the Fabric numbers, which come from the builder track's <a href="b8-the-rbac-and-capacity-bench.html#bench">capacity bench</a>. Then do the same for your estate.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 254" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A hand-drawn worksheet with five columns: subscription, owner, main meter, budget and thresholds, the Fabric decision. Three constructed Brackenmoor rows. bm-data-prod: jonah of data-eng, storage and compute, budget set from the first month of cost data, no Fabric decision. bm-bi-prod, highlighted: the bi-analysts lead, Fabric CU hours, budget 8,547.84 US dollars a month from the bench, decision F64 plus a close-day F32. bm-data-dev: owner still to name, storage and compute, small budget alerting at 50 percent, no Fabric. A yellow tab reads one Fabric decision, one budget each.">
+        <defs>
+          <filter id="a6dSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="79" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a6dHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a6dAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a6dH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a6dL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a6dS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+          .a6dB { font: 800 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #7A4F00; }
+          .a6dN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+        </style>
+
+        <g filter="url(#a6dSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="30" y="24" width="820" height="152" rx="8" transform="rotate(-0.3 440 100)" fill="#FFFFFF"/>
+          <path d="M30 56 L850 56"/>
+          <path d="M170 24 L170 176 M330 24 L330 176 M490 24 L490 176 M680 24 L680 176" stroke="#C8C6C4"/>
+          <path d="M40 96 L840 96 M40 136 L840 136" stroke="#EDEBE9"/>
+          <rect x="36" y="100" width="808" height="32" rx="4" fill="#EFF6FC" stroke="#EFF6FC"/>
+          <rect x="30" y="190" width="300" height="28" rx="6" transform="rotate(0.8 180 204)" fill="#FFB900"/>
+        </g>
+
+        <text class="a6dH" x="44" y="45">subscription</text>
+        <text class="a6dH" x="184" y="45">owner</text>
+        <text class="a6dH" x="344" y="45">main meter</text>
+        <text class="a6dH" x="504" y="45">budget, thresholds</text>
+        <text class="a6dH" x="694" y="45">the Fabric decision</text>
+        <text class="a6dL" x="44" y="81">bm-data-prod</text>
+        <text class="a6dS" x="184" y="81">jonah, data-eng</text>
+        <text class="a6dS" x="344" y="81">storage + compute</text>
+        <text class="a6dS" x="504" y="81">from month 1 of cost data</text>
+        <text class="a6dS" x="694" y="81">none here</text>
+        <text class="a6dL" x="44" y="121">bm-bi-prod</text>
+        <text class="a6dS" x="184" y="121">bi-analysts lead</text>
+        <text class="a6dS" x="344" y="121">Fabric CU hours</text>
+        <text class="a6dS" x="504" y="121">8,547.84 USD (bench)</text>
+        <text class="a6dS" x="694" y="121">F64 + close-day F32</text>
+        <text class="a6dL" x="44" y="160">bm-data-dev</text>
+        <text class="a6dB" x="184" y="160">still to name</text>
+        <text class="a6dS" x="344" y="160">storage + compute</text>
+        <text class="a6dS" x="504" y="160">small, alert at 50%</text>
+        <text class="a6dS" x="694" y="160">none (no Fabric)</text>
+        <text class="a6dL" x="44" y="209">One Fabric decision, one budget each</text>
+
+        <text class="a6dN" x="346" y="209">Constructed rows; the 8,547.84 is bench output, re-verify prices.</text>
+        <text class="a6dN" x="30" y="240">Five columns, one row per subscription, one page. The empty owner cell is still the finding.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the highlighted row is the worked example; the five columns are the part to copy</figcaption>
+    </figure>
+
+    <div class="steps">
+      <div class="step">
+        <p><strong>List the subscriptions and name an owner for each.</strong> Start from your session 1 sheet. One row per subscription. An owner is a person, not a team mailbox: the person who acts when the budget alert arrives.</p>
+        <div class="prompt-box good"><span class="label">★ Brackenmoor's owners (constructed)</span>bm-data-prod   jonah, data-eng lead
+bm-bi-prod     bi-analysts lead (lena day to day)
+bm-data-dev    still to name   -&gt; first action, this week</div>
+      </div>
+      <div class="step">
+        <p><strong>Write the main meter next to each.</strong> Storage, compute or Fabric CU hours. Circle the one that runs by the hour whether or not anyone is working.</p>
+        <div class="prompt-box good"><span class="label">★ Brackenmoor's meters</span>bm-data-prod   storage (bmlakeprod) + compute (bm-appts, bm-aoai)
+bm-bi-prod     Fabric CU hours on bm-fabric-f64   (circled)
+bm-data-dev    storage (bmlakedev) + compute for experiments</div>
+      </div>
+      <div class="step">
+        <p><strong>Make the one Fabric decision with the bench's numbers.</strong> Builder session 8 ran Brackenmoor's constructed workload through a capacity simulator; the numbers are its output (map section 5), and you can rerun them on the <a href="b8-the-rbac-and-capacity-bench.html#bench">capacity bench</a>. Read the three rungs, pick one, write down why.</p>
+        <div class="prompt-box good"><span class="label">★ Worked example: bm-bi-prod</span>Option          Capacity             Month-end day                    USD/hour   USD/month
+F64 all month   F64                  interactive rejection            11.52      8,409.60
+                                     (1,379 rejected interactive)
+Shrink to F32   F32                  background rejection             5.76       4,204.80
+                                     (4,995 rejected interactive, 3 bg)
+Split           F64 + close-day F32  none                             17.28 while both run
+                (F32 24 h, paused)                                               8,547.84
+
+Decision: split. 138.24 USD a month more than F64 alone buys a month-end with nothing rejected.
+Budget on bm-bi-prod: 8,547.84 USD, alerts at 50% / 80% / 100% (thresholds constructed).
+Source: capacity bench, builder session 8 (modelled); 730-hour month is a convention.
+Prices: 0.18 USD per CU hour, East US, 7 December 2026. Re-verify before delivery.</div>
+      </div>
+      <div class="step">
+        <p><strong>Set a budget on every other subscription, and hold the commitments.</strong> Where you have no usage data yet, the budget is "set after the first full month", and that is an honest cell. Write "no reservation until a month of usage" beside the Fabric row: the bench shows the right size depends on one day a month.</p>
+        <div class="prompt-box good"><span class="label">★ Brackenmoor's budgets and commitments</span>bm-data-prod   budget set from the first full month of cost data; alerts to jonah
+bm-bi-prod     8,547.84 USD a month (bench); alerts to the bi-analysts lead
+bm-data-dev    small, alert at 50% (constructed); alerts to the owner, once named
+Commitments    none yet. Revisit after one month of real usage on the split.
+Tags           cost-center and owner on every resource. Never a patient reference.</div>
+      </div>
+    </div>
+
+    <div class="prompt-box bad"><span class="label">✗ The one-pager that saves nothing</span>one budget for the whole tenant
+a three-year reservation before a month of usage data
+patient IDs in tags so finance can trace cost per case</div>
+
+    <div class="callout tip">
+      <p><strong>Ask "whose budget is this on?" before "how much will it cost?".</strong> A price is a number anyone can look up. An owner, a budget per subscription and an alert that reaches a person are what make the number move.</p>
+    </div>
+  </section>
+
+  <section class="section" id="exercise">
+    <div class="section-kicker">
+      <span class="klabel">Homework</span>
+      <h2>Before the builder track</h2>
+      <span class="tag exercise">30 min</span>
+    </div>
+    <ol>
+      <li><strong>Find your budgets.</strong> Ask which subscriptions have a budget in Cost Management, who receives the alerts, and when anyone last acted on one. A budget whose alerts go to an unread mailbox counts as no budget.</li>
+      <li><strong>Check one tag.</strong> Pick a resource group with a cost-center tag and open a resource inside it. If the resource is untagged, you have just seen non-inheritance on your own bill. Note any tag value that names a person or a patient.</li>
+      <li><strong>List your commitments.</strong> Ask finance for every reservation and savings plan, its term and its end date. Mark any savings plan: it "can't be canceled or refunded", so it belongs in next year's plan whether you like it or not.</li>
+      <li><strong>Finish the one-pager.</strong> Every subscription with an owner, a meter, a budget and, if you run Fabric, one capacity decision with its number. Bring it to the first builder session, or to your next budget meeting.</li>
+    </ol>
+  </section>
+
+  <section class="section" id="quiz">
+    <div class="section-kicker">
+      <span class="klabel">Check yourself</span>
+      <h2>Three questions</h2>
+    </div>
+    <p>Clear all three and leader session 6 gets stamped in your passport.</p>
+
+    <div class="quiz-q" data-answer="1">
+      <p class="qtext">1 · Brackenmoor's budget on bm-data-prod crosses 100% on the twentieth of the month. What happens to the resources?</p>
+      <button class="qopt" type="button">A · Azure stops the resources until the next billing period</button>
+      <button class="qopt" type="button">B · Nothing: alerts are sent, and the resources keep running and billing</button>
+      <button class="qopt" type="button">C · The storage account goes read-only, compute keeps running</button>
+      <button class="qopt" type="button">D · New resources are blocked, existing ones keep running</button>
+      <p class="qwhy">The Create budgets page: "Resources aren't affected, and your consumption isn't stopped." A budget is an alarm. Any stopping has to be automation your team builds behind an action group, and the alert itself can be up to a day behind the spend.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="3">
+      <p class="qtext">2 · The resource group rg-lake is tagged <code>cost-center: data</code>. Does bmlakeprod, inside it, carry that tag?</p>
+      <button class="qopt" type="button">A · Yes, every resource in the group inherits it immediately</button>
+      <button class="qopt" type="button">B · Yes, but only after the next 24-hour evaluation</button>
+      <button class="qopt" type="button">C · Only if the subscription carries the same tag</button>
+      <button class="qopt" type="button">D · No: resources don't inherit tags from a resource group or subscription</button>
+      <p class="qwhy">The Tag resources page: "Resources don't inherit the tags you apply to a resource group or a subscription." Tag the resource itself, or use a tag policy to apply it for you.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="0">
+      <p class="qtext">3 · How does Azure bill a Fabric F capacity on pay-as-you-go?</p>
+      <button class="qopt" type="button">A · Per second, with a one-minute minimum</button>
+      <button class="qopt" type="button">B · Per full hour, rounded up</button>
+      <button class="qopt" type="button">C · Per day the capacity exists, paused or not</button>
+      <button class="qopt" type="button">D · Per query, by the CUs each one consumes</button>
+      <p class="qwhy">The Save costs with Fabric capacity reservations page: "Azure bills per second with a one-minute minimum." That is why pausing a capacity nobody is using is worth doing, once you accept that the remaining smoothed usage lands on the bill when you pause.</p>
+    </div>
+
+    <p class="quiz-score"></p>
+  </section>
+
+  <section class="section" id="official">
+    <div class="section-kicker">
+      <span class="klabel">Sources covered</span>
+      <h2>What this session teaches, and where it came from</h2>
+    </div>
+    <div class="covered">
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Budgets: thresholds, timing, what they do not stop</span><span class="note">Create budgets (tutorial), Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Tags: scopes, no inheritance, no sensitive values</span><span class="note">Tag resources, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Reservations</span><span class="note">Reservations (save compute costs), Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Savings plans</span><span class="note">Savings plans overview, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Fabric capacity reservations and per-second billing</span><span class="note">Save costs with Fabric capacity reservations, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Pausing and resuming a Fabric capacity</span><span class="note">Pause and resume, Microsoft Learn, read 7 December 2026. "Storage still bills while paused" is derived, not on that page</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">The Fabric price, F64 and F32 per hour</span><span class="note">Azure Retail Prices API, East US pay-as-you-go, retrieved 7 December 2026; the 730-hour month is a derived convention. Re-verify before delivery</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">Reading the reservation items as per CU per term</span><span class="note">Reported: the API lists 938 USD "1 Year" and 2,814 USD "3 Years" with unit "1 Hour"; the reading is ours</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">TCO calculator status</span><span class="note">The redirect to the FinOps blog was observed; whether the calculator is officially retired is reported, not stated</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">The capacity decision numbers</span><span class="note">Modelled: builder session 8's capacity bench on a constructed workload</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">Brackenmoor Clinics, its owners and the three real-world stories</span><span class="note">Constructed: a fictional clinic network and composites of common patterns</span></div>
+    </div>
+    <p class="mono" style="margin-top:14px">Every fact on this page, and its verification tier, is recorded in the course's source map.</p>
+  </section>
+
+  <section class="cheat" id="cheatsheet">
+    <h3>Leader session 6 cheat sheet <span>· pin this</span></h3>
+    <div class="grid-2">
+      <div class="cheat-item"><b>Budgets</b><span>An alarm, not a brake. Up to five thresholds, evaluated every 24 hours, on data 8-24 hours old. One per subscription.</span></div>
+      <div class="cheat-item"><b>Tags</b><span>Not inherited from a resource group or subscription. Not on management groups. Plain text: never a patient reference.</span></div>
+      <div class="cheat-item"><b>Reservation</b><span>One or three years, "up to 72%" off, a billing discount only. Fabric's covers no storage or networking.</span></div>
+      <div class="cheat-item"><b>Savings plan</b><span>Fixed hourly spend for one or three years. Unused hours expire. Cannot be canceled or refunded.</span></div>
+      <div class="cheat-item"><b>Fabric billing</b><span>Per second, one-minute minimum. Pausing settles the smoothed tail at once; resuming resumes billing.</span></div>
+      <div class="cheat-item"><b>The numbers</b><span>0.18 USD per CU hour, East US: F64 11.52, F32 5.76 an hour. Re-verify before delivery.</span></div>
+    </div>
+  </section>
+
+  <div class="callout next">
+    <span class="nx-pill">Next session</span>
+    <p>The leader track ends here; the builder track starts. On a free account and a laptop, <a href="b1-adls-gen2-layout-and-parquet.html">builder session 1, ADLS Gen2 layout and Parquet</a>, lays out Brackenmoor's lake for real: containers, folders, Parquet files and the access tiers that decide what the storage meter charges.</p>
+  </div>
+
+  <footer class="pagefoot">
+    <span>Leader session 6 of 6 · learn-azure-with-phoebe · by Phoebe Fu &nbsp;·&nbsp; 📚 <a href="https://phoebefu6.github.io/learn-with-phoebe/">Learn with Phoebe ↗</a></span>
+    <span><a href="a5-fabric-in-one-picture.html">← Prev: Fabric in one picture</a> &nbsp;·&nbsp; <a href="../index.html">Course home</a></span>
+  </footer>
+
+</main>
+
+<script src="../assets/app.js?v=3"></script>
+</body>
+</html>

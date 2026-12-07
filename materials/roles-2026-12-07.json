@@ -1,0 +1,169 @@
+{
+ "_source": "Azure built-in roles reference (Microsoft Learn), JSON blocks copied verbatim from the page source (MicrosoftDocs/azure-docs, articles/role-based-access-control/built-in-roles/*.md); pages updated 2026-11-26; retrieved 2026-12-07.",
+ "_retrieved": "2026-12-07",
+ "roles": {
+  "Owner": {
+   "id": "8e3af657-a8ff-443c-a75c-2fe8c4bcb635",
+   "page": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles/privileged",
+   "actions": [
+    "*"
+   ],
+   "notActions": [],
+   "dataActions": [],
+   "notDataActions": []
+  },
+  "Contributor": {
+   "id": "b24988ac-6180-42a0-ab88-20f7382dd24c",
+   "page": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles/privileged",
+   "actions": [
+    "*"
+   ],
+   "notActions": [
+    "Microsoft.Authorization/*/Delete",
+    "Microsoft.Authorization/*/Write",
+    "Microsoft.Authorization/elevateAccess/Action",
+    "Microsoft.Blueprint/blueprintAssignments/write",
+    "Microsoft.Blueprint/blueprintAssignments/delete",
+    "Microsoft.Compute/galleries/share/action",
+    "Microsoft.Purview/consents/write",
+    "Microsoft.Purview/consents/delete",
+    "Microsoft.Resources/deploymentStacks/manageDenySetting/action",
+    "Microsoft.Subscription/cancel/action",
+    "Microsoft.Subscription/enable/action"
+   ],
+   "dataActions": [],
+   "notDataActions": []
+  },
+  "Reader": {
+   "id": "acdd72a7-3385-48ef-bd42-f606fba81ae7",
+   "page": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles/general",
+   "actions": [
+    "*/read"
+   ],
+   "notActions": [],
+   "dataActions": [],
+   "notDataActions": []
+  },
+  "User Access Administrator": {
+   "id": "18d7d88d-d35e-4fb5-a5c3-7773c20a72d9",
+   "page": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles/privileged",
+   "actions": [
+    "*/read",
+    "Microsoft.Authorization/*",
+    "Microsoft.Support/*"
+   ],
+   "notActions": [],
+   "dataActions": [],
+   "notDataActions": []
+  },
+  "Storage Blob Data Reader": {
+   "id": "2a2b9908-6ea1-4ae2-8e65-a410df84e7d1",
+   "page": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles/storage",
+   "actions": [
+    "Microsoft.Storage/storageAccounts/blobServices/containers/read",
+    "Microsoft.Storage/storageAccounts/blobServices/generateUserDelegationKey/action"
+   ],
+   "notActions": [],
+   "dataActions": [
+    "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read"
+   ],
+   "notDataActions": []
+  },
+  "Storage Blob Data Contributor": {
+   "id": "ba92f5b4-2d11-453d-a403-e96b0029c9fe",
+   "page": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles/storage",
+   "actions": [
+    "Microsoft.Storage/storageAccounts/blobServices/containers/delete",
+    "Microsoft.Storage/storageAccounts/blobServices/containers/read",
+    "Microsoft.Storage/storageAccounts/blobServices/containers/write",
+    "Microsoft.Storage/storageAccounts/blobServices/generateUserDelegationKey/action"
+   ],
+   "notActions": [],
+   "dataActions": [
+    "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/delete",
+    "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read",
+    "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/write",
+    "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/move/action",
+    "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/add/action"
+   ],
+   "notDataActions": []
+  },
+  "Storage Blob Data Owner": {
+   "id": "b7e6dc6d-f1e8-4753-8033-0f276bb0955b",
+   "page": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles/storage",
+   "actions": [
+    "Microsoft.Storage/storageAccounts/blobServices/containers/*",
+    "Microsoft.Storage/storageAccounts/blobServices/generateUserDelegationKey/action"
+   ],
+   "notActions": [],
+   "dataActions": [
+    "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/*"
+   ],
+   "notDataActions": []
+  },
+  "Key Vault Secrets User": {
+   "id": "4633458b-17de-408a-b874-0445c86b69e6",
+   "page": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles/security",
+   "actions": [],
+   "notActions": [],
+   "dataActions": [
+    "Microsoft.KeyVault/vaults/secrets/getSecret/action",
+    "Microsoft.KeyVault/vaults/secrets/readMetadata/action"
+   ],
+   "notDataActions": []
+  },
+  "Cognitive Services OpenAI User": {
+   "id": "5e0bd9bd-7b93-4f28-af87-19fc36ad61bd",
+   "page": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles/ai-machine-learning",
+   "actions": [
+    "Microsoft.CognitiveServices/*/read",
+    "Microsoft.Authorization/roleAssignments/read",
+    "Microsoft.Authorization/roleDefinitions/read"
+   ],
+   "notActions": [],
+   "dataActions": [
+    "Microsoft.CognitiveServices/accounts/OpenAI/*/read",
+    "Microsoft.CognitiveServices/accounts/OpenAI/engines/completions/action",
+    "Microsoft.CognitiveServices/accounts/OpenAI/engines/search/action",
+    "Microsoft.CognitiveServices/accounts/OpenAI/engines/generate/action",
+    "Microsoft.CognitiveServices/accounts/OpenAI/deployments/audio/action",
+    "Microsoft.CognitiveServices/accounts/OpenAI/deployments/search/action",
+    "Microsoft.CognitiveServices/accounts/OpenAI/deployments/completions/action",
+    "Microsoft.CognitiveServices/accounts/OpenAI/deployments/chat/completions/action",
+    "Microsoft.CognitiveServices/accounts/OpenAI/deployments/realtime/action",
+    "Microsoft.CognitiveServices/accounts/OpenAI/deployments/extensions/chat/completions/action",
+    "Microsoft.CognitiveServices/accounts/OpenAI/deployments/embeddings/action",
+    "Microsoft.CognitiveServices/accounts/OpenAI/images/generations/action",
+    "Microsoft.CognitiveServices/accounts/OpenAI/video/generations/*/action",
+    "Microsoft.CognitiveServices/accounts/OpenAI/video/generations/*/delete",
+    "Microsoft.CognitiveServices/accounts/OpenAI/assistants/*",
+    "Microsoft.CognitiveServices/accounts/OpenAI/responses/*"
+   ],
+   "notDataActions": [
+    "Microsoft.CognitiveServices/accounts/OpenAI/stored-completions/read"
+   ]
+  },
+  "Cognitive Services OpenAI Contributor": {
+   "id": "a001fd3d-188f-4b5d-821b-7da978bf7442",
+   "page": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles/ai-machine-learning",
+   "actions": [
+    "Microsoft.CognitiveServices/*/read",
+    "Microsoft.CognitiveServices/accounts/deployments/write",
+    "Microsoft.CognitiveServices/accounts/deployments/delete",
+    "Microsoft.CognitiveServices/accounts/raiPolicies/read",
+    "Microsoft.CognitiveServices/accounts/raiPolicies/write",
+    "Microsoft.CognitiveServices/accounts/raiPolicies/delete",
+    "Microsoft.CognitiveServices/accounts/commitmentplans/read",
+    "Microsoft.CognitiveServices/accounts/commitmentplans/write",
+    "Microsoft.CognitiveServices/accounts/commitmentplans/delete",
+    "Microsoft.Authorization/roleAssignments/read",
+    "Microsoft.Authorization/roleDefinitions/read"
+   ],
+   "notActions": [],
+   "dataActions": [
+    "Microsoft.CognitiveServices/accounts/OpenAI/*"
+   ],
+   "notDataActions": []
+  }
+ }
+}

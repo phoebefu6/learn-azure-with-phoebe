@@ -1,0 +1,820 @@
+{
+ "_note": "CONSTRUCTED Brackenmoor Clinics tenant. Role definitions are Microsoft's (roles-2026-12-07.json).",
+ "nodes": [
+  {
+   "id": "root",
+   "parent": null,
+   "label": "Tenant root group (brackenmoor.example)",
+   "kind": "mg"
+  },
+  {
+   "id": "mg-platform",
+   "parent": "root",
+   "label": "management group platform",
+   "kind": "mg"
+  },
+  {
+   "id": "mg-data",
+   "parent": "root",
+   "label": "management group data",
+   "kind": "mg"
+  },
+  {
+   "id": "mg-sandbox",
+   "parent": "root",
+   "label": "management group sandbox",
+   "kind": "mg"
+  },
+  {
+   "id": "sub-data-prod",
+   "parent": "mg-data",
+   "label": "subscription bm-data-prod",
+   "kind": "sub"
+  },
+  {
+   "id": "sub-bi-prod",
+   "parent": "mg-data",
+   "label": "subscription bm-bi-prod",
+   "kind": "sub"
+  },
+  {
+   "id": "sub-data-dev",
+   "parent": "mg-sandbox",
+   "label": "subscription bm-data-dev",
+   "kind": "sub"
+  },
+  {
+   "id": "rg-lake",
+   "parent": "sub-data-prod",
+   "label": "rg-lake (prod)",
+   "kind": "rg"
+  },
+  {
+   "id": "rg-sql",
+   "parent": "sub-data-prod",
+   "label": "rg-sql (prod)",
+   "kind": "rg"
+  },
+  {
+   "id": "rg-ai",
+   "parent": "sub-data-prod",
+   "label": "rg-ai (prod)",
+   "kind": "rg"
+  },
+  {
+   "id": "rg-lake-dev",
+   "parent": "sub-data-dev",
+   "label": "rg-lake (dev)",
+   "kind": "rg"
+  },
+  {
+   "id": "st",
+   "parent": "rg-lake",
+   "label": "storage account bmlakeprod",
+   "kind": "res"
+  },
+  {
+   "id": "ct-raw",
+   "parent": "st",
+   "label": "container raw",
+   "kind": "child"
+  },
+  {
+   "id": "ct-curated",
+   "parent": "st",
+   "label": "container curated",
+   "kind": "child"
+  },
+  {
+   "id": "ct-phi",
+   "parent": "st",
+   "label": "container phi",
+   "kind": "child"
+  },
+  {
+   "id": "st-dev",
+   "parent": "rg-lake-dev",
+   "label": "storage account bmlakedev",
+   "kind": "res"
+  },
+  {
+   "id": "sql",
+   "parent": "rg-sql",
+   "label": "Azure SQL server bm-appts",
+   "kind": "res"
+  },
+  {
+   "id": "kv",
+   "parent": "rg-ai",
+   "label": "key vault bm-kv",
+   "kind": "res"
+  },
+  {
+   "id": "aoai",
+   "parent": "rg-ai",
+   "label": "Azure OpenAI bm-aoai",
+   "kind": "res"
+  },
+  {
+   "id": "dep",
+   "parent": "aoai",
+   "label": "deployment letters-gpt",
+   "kind": "child"
+  }
+ ],
+ "groups": {
+  "platform-admins": [
+   "amara"
+  ],
+  "data-eng": [
+   "jonah"
+  ],
+  "bi-analysts": [
+   "lena"
+  ],
+  "ai-team": [
+   "kofi"
+  ],
+  "lake-readers": [
+   "lena",
+   "ai-team"
+  ],
+  "contractors": [
+   "ravi"
+  ]
+ },
+ "principals": [
+  "amara",
+  "jonah",
+  "lena",
+  "kofi",
+  "ravi",
+  "mi-ingest",
+  "mi-letters"
+ ],
+ "assignments": [
+  {
+   "id": "a01",
+   "principal": "platform-admins",
+   "role": "Contributor",
+   "scope": "mg-data",
+   "condition": null
+  },
+  {
+   "id": "a02",
+   "principal": "amara",
+   "role": "User Access Administrator",
+   "scope": "sub-data-prod",
+   "condition": null
+  },
+  {
+   "id": "a03",
+   "principal": "data-eng",
+   "role": "Contributor",
+   "scope": "rg-lake",
+   "condition": null
+  },
+  {
+   "id": "a04",
+   "principal": "data-eng",
+   "role": "Storage Blob Data Contributor",
+   "scope": "ct-raw",
+   "condition": null
+  },
+  {
+   "id": "a05",
+   "principal": "data-eng",
+   "role": "Storage Blob Data Reader",
+   "scope": "st",
+   "condition": null
+  },
+  {
+   "id": "a06",
+   "principal": "bi-analysts",
+   "role": "Reader",
+   "scope": "sub-bi-prod",
+   "condition": null
+  },
+  {
+   "id": "a07",
+   "principal": "lake-readers",
+   "role": "Storage Blob Data Reader",
+   "scope": "ct-curated",
+   "condition": null
+  },
+  {
+   "id": "a08",
+   "principal": "ai-team",
+   "role": "Reader",
+   "scope": "rg-ai",
+   "condition": null
+  },
+  {
+   "id": "a09",
+   "principal": "ai-team",
+   "role": "Cognitive Services OpenAI User",
+   "scope": "aoai",
+   "condition": null
+  },
+  {
+   "id": "a10",
+   "principal": "kofi",
+   "role": "Cognitive Services OpenAI Contributor",
+   "scope": "rg-ai",
+   "condition": null
+  },
+  {
+   "id": "a11",
+   "principal": "mi-ingest",
+   "role": "Storage Blob Data Contributor",
+   "scope": "ct-raw",
+   "condition": null
+  },
+  {
+   "id": "a12",
+   "principal": "mi-ingest",
+   "role": "Key Vault Secrets User",
+   "scope": "kv",
+   "condition": null
+  },
+  {
+   "id": "a13",
+   "principal": "mi-letters",
+   "role": "Cognitive Services OpenAI User",
+   "scope": "aoai",
+   "condition": null
+  },
+  {
+   "id": "a14",
+   "principal": "mi-letters",
+   "role": "Storage Blob Data Reader",
+   "scope": "st",
+   "condition": "((!(ActionMatches{'Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read'})) OR (@Resource[Microsoft.Storage/storageAccounts/blobServices/containers:name] StringEquals 'phi' AND @Resource[Microsoft.Storage/storageAccounts/blobServices/containers/blobs:path] StringStartsWith 'letters/'))"
+  },
+  {
+   "id": "a15",
+   "principal": "contractors",
+   "role": "Contributor",
+   "scope": "sub-data-dev",
+   "condition": null
+  },
+  {
+   "id": "a16",
+   "principal": "contractors",
+   "role": "Reader",
+   "scope": "rg-lake",
+   "condition": null
+  }
+ ],
+ "deny": [
+  {
+   "id": "d1",
+   "name": "stack lake-guard (denyDelete)",
+   "scope": "st",
+   "actions": [
+    "*/delete"
+   ],
+   "notActions": [],
+   "dataActions": [],
+   "notDataActions": [],
+   "principals": [
+    "*"
+   ],
+   "exclude": [
+    "platform-admins"
+   ],
+   "doNotApplyToChildScopes": true
+  },
+  {
+   "id": "d2",
+   "name": "stack ai-guard (denyDelete, child scopes)",
+   "scope": "aoai",
+   "actions": [
+    "*/delete"
+   ],
+   "notActions": [],
+   "dataActions": [],
+   "notDataActions": [],
+   "principals": [
+    "*"
+   ],
+   "exclude": [],
+   "doNotApplyToChildScopes": false
+  }
+ ],
+ "cases": [
+  {
+   "id": "c01",
+   "principal": "jonah",
+   "scope": "st",
+   "path": null,
+   "expect": "allow",
+   "doc": "Contributor on rg-lake inherits down to the storage account (scope is parent-child).",
+   "key": "SA_READ",
+   "op": "Microsoft.Storage/storageAccounts/read",
+   "plane": "control"
+  },
+  {
+   "id": "c02",
+   "principal": "jonah",
+   "scope": "ct-raw",
+   "path": null,
+   "expect": "allow",
+   "doc": "Storage Blob Data Contributor on container raw grants blobs/write (a DataAction).",
+   "key": "BLOB_WRITE",
+   "op": "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/write",
+   "plane": "data"
+  },
+  {
+   "id": "c03",
+   "principal": "jonah",
+   "scope": "ct-curated",
+   "path": null,
+   "expect": "not-granted",
+   "doc": "Only Storage Blob Data Reader reaches curated; it has no blobs/write.",
+   "key": "BLOB_WRITE",
+   "op": "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/write",
+   "plane": "data"
+  },
+  {
+   "id": "c04",
+   "principal": "jonah",
+   "scope": "ct-curated",
+   "path": null,
+   "expect": "allow",
+   "doc": "Storage Blob Data Reader at the account inherits to every container.",
+   "key": "BLOB_READ",
+   "op": "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read",
+   "plane": "data"
+  },
+  {
+   "id": "c05",
+   "principal": "jonah",
+   "scope": "st",
+   "path": null,
+   "expect": "deny",
+   "doc": "The lake-guard deny assignment (*/delete) at the account blocks it even though Contributor allows it.",
+   "key": "SA_DELETE",
+   "op": "Microsoft.Storage/storageAccounts/delete",
+   "plane": "control"
+  },
+  {
+   "id": "c06",
+   "principal": "jonah",
+   "scope": "ct-raw",
+   "path": null,
+   "expect": "allow",
+   "doc": "lake-guard has DoNotApplyToChildScopes, so the container below it is not covered.",
+   "key": "CT_DELETE",
+   "op": "Microsoft.Storage/storageAccounts/blobServices/containers/delete",
+   "plane": "control"
+  },
+  {
+   "id": "c07",
+   "principal": "jonah",
+   "scope": "rg-lake",
+   "path": null,
+   "expect": "not-granted",
+   "doc": "Contributor's NotActions subtract Microsoft.Authorization/*/Write.",
+   "key": "RA_WRITE",
+   "op": "Microsoft.Authorization/roleAssignments/write",
+   "plane": "control"
+  },
+  {
+   "id": "c08",
+   "principal": "amara",
+   "scope": "rg-lake",
+   "path": null,
+   "expect": "allow",
+   "doc": "NotActions is not a deny: User Access Administrator grants it, the union allows it.",
+   "key": "RA_WRITE",
+   "op": "Microsoft.Authorization/roleAssignments/write",
+   "plane": "control"
+  },
+  {
+   "id": "c09",
+   "principal": "amara",
+   "scope": "st",
+   "path": null,
+   "expect": "allow",
+   "doc": "platform-admins is an excluded principal on lake-guard; Contributor on mg-data allows delete.",
+   "key": "SA_DELETE",
+   "op": "Microsoft.Storage/storageAccounts/delete",
+   "plane": "control"
+  },
+  {
+   "id": "c10",
+   "principal": "amara",
+   "scope": "ct-phi",
+   "path": null,
+   "expect": "not-granted",
+   "doc": "Contributor and User Access Administrator have no DataActions: control plane is not data plane.",
+   "key": "BLOB_READ",
+   "op": "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read",
+   "plane": "data"
+  },
+  {
+   "id": "c11",
+   "principal": "amara",
+   "scope": "dep",
+   "path": null,
+   "expect": "deny",
+   "doc": "ai-guard applies to child scopes, so the deployment under bm-aoai is protected.",
+   "key": "AOAI_DEPLOY_DELETE",
+   "op": "Microsoft.CognitiveServices/accounts/deployments/delete",
+   "plane": "control"
+  },
+  {
+   "id": "c12",
+   "principal": "lena",
+   "scope": "sub-bi-prod",
+   "path": null,
+   "expect": "allow",
+   "doc": "Reader (*/read) on bm-bi-prod.",
+   "key": "RG_READ",
+   "op": "Microsoft.Resources/subscriptions/resourceGroups/read",
+   "plane": "control"
+  },
+  {
+   "id": "c13",
+   "principal": "lena",
+   "scope": "st",
+   "path": null,
+   "expect": "not-granted",
+   "doc": "Reader sits on bm-bi-prod; nothing reaches bm-data-prod.",
+   "key": "SA_READ",
+   "op": "Microsoft.Storage/storageAccounts/read",
+   "plane": "control"
+  },
+  {
+   "id": "c14",
+   "principal": "lena",
+   "scope": "ct-curated",
+   "path": null,
+   "expect": "allow",
+   "doc": "lake-readers holds Storage Blob Data Reader on curated.",
+   "key": "BLOB_READ",
+   "op": "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read",
+   "plane": "data"
+  },
+  {
+   "id": "c15",
+   "principal": "lena",
+   "scope": "ct-raw",
+   "path": null,
+   "expect": "not-granted",
+   "doc": "No data role reaches container raw.",
+   "key": "BLOB_READ",
+   "op": "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read",
+   "plane": "data"
+  },
+  {
+   "id": "c16",
+   "principal": "kofi",
+   "scope": "ct-curated",
+   "path": null,
+   "expect": "allow",
+   "doc": "Transitive groups: kofi is in ai-team, ai-team is in lake-readers.",
+   "key": "BLOB_READ",
+   "op": "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read",
+   "plane": "data"
+  },
+  {
+   "id": "c17",
+   "principal": "kofi",
+   "scope": "aoai",
+   "path": null,
+   "expect": "allow",
+   "doc": "Cognitive Services OpenAI User grants deployments/chat/completions/action.",
+   "key": "AOAI_CHAT",
+   "op": "Microsoft.CognitiveServices/accounts/OpenAI/deployments/chat/completions/action",
+   "plane": "data"
+  },
+  {
+   "id": "c18",
+   "principal": "kofi",
+   "scope": "aoai",
+   "path": null,
+   "expect": "allow",
+   "doc": "OpenAI User's NotDataActions exclude stored-completions/read, but OpenAI Contributor (OpenAI/*) grants it.",
+   "key": "AOAI_STORED",
+   "op": "Microsoft.CognitiveServices/accounts/OpenAI/stored-completions/read",
+   "plane": "data"
+  },
+  {
+   "id": "c19",
+   "principal": "kofi",
+   "scope": "aoai",
+   "path": null,
+   "expect": "allow",
+   "doc": "OpenAI Contributor on rg-ai includes accounts/deployments/write.",
+   "key": "AOAI_DEPLOY_WRITE",
+   "op": "Microsoft.CognitiveServices/accounts/deployments/write",
+   "plane": "control"
+  },
+  {
+   "id": "c20",
+   "principal": "kofi",
+   "scope": "dep",
+   "path": null,
+   "expect": "deny",
+   "doc": "OpenAI Contributor allows deployments/delete, the ai-guard deny assignment blocks it.",
+   "key": "AOAI_DEPLOY_DELETE",
+   "op": "Microsoft.CognitiveServices/accounts/deployments/delete",
+   "plane": "control"
+  },
+  {
+   "id": "c21",
+   "principal": "mi-ingest",
+   "scope": "ct-raw",
+   "path": null,
+   "expect": "allow",
+   "doc": "The pipeline's user-assigned identity holds Storage Blob Data Contributor on raw.",
+   "key": "BLOB_WRITE",
+   "op": "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/write",
+   "plane": "data"
+  },
+  {
+   "id": "c22",
+   "principal": "mi-ingest",
+   "scope": "kv",
+   "path": null,
+   "expect": "allow",
+   "doc": "Key Vault Secrets User grants secrets/getSecret/action (a DataAction).",
+   "key": "KV_SECRET_GET",
+   "op": "Microsoft.KeyVault/vaults/secrets/getSecret/action",
+   "plane": "data"
+  },
+  {
+   "id": "c23",
+   "principal": "mi-ingest",
+   "scope": "kv",
+   "path": null,
+   "expect": "not-granted",
+   "doc": "Key Vault Secrets User has no control-plane Actions at all.",
+   "key": "KV_READ",
+   "op": "Microsoft.KeyVault/vaults/read",
+   "plane": "control"
+  },
+  {
+   "id": "c24",
+   "principal": "mi-letters",
+   "scope": "ct-phi",
+   "path": "letters/2026/11/clinic-04.txt",
+   "expect": "allow",
+   "doc": "ABAC condition true: container phi and path starts with letters/.",
+   "key": "BLOB_READ",
+   "op": "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read",
+   "plane": "data"
+  },
+  {
+   "id": "c25",
+   "principal": "mi-letters",
+   "scope": "ct-phi",
+   "path": "labs/2026/11/panel-17.parquet",
+   "expect": "not-granted",
+   "doc": "ABAC condition false: the path is not under letters/, so this assignment grants nothing.",
+   "key": "BLOB_READ",
+   "op": "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read",
+   "plane": "data"
+  },
+  {
+   "id": "c26",
+   "principal": "mi-letters",
+   "scope": "ct-curated",
+   "path": "letters/2026/11/summary.txt",
+   "expect": "not-granted",
+   "doc": "ABAC condition false: container name is curated, not phi.",
+   "key": "BLOB_READ",
+   "op": "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read",
+   "plane": "data"
+  },
+  {
+   "id": "c27",
+   "principal": "mi-letters",
+   "scope": "aoai",
+   "path": null,
+   "expect": "allow",
+   "doc": "The app's system-assigned identity calls the model with OpenAI User.",
+   "key": "AOAI_CHAT",
+   "op": "Microsoft.CognitiveServices/accounts/OpenAI/deployments/chat/completions/action",
+   "plane": "data"
+  },
+  {
+   "id": "c28",
+   "principal": "mi-letters",
+   "scope": "aoai",
+   "path": null,
+   "expect": "not-granted",
+   "doc": "OpenAI User alone: stored-completions/read sits in NotDataActions.",
+   "key": "AOAI_STORED",
+   "op": "Microsoft.CognitiveServices/accounts/OpenAI/stored-completions/read",
+   "plane": "data"
+  },
+  {
+   "id": "c29",
+   "principal": "ravi",
+   "scope": "sql",
+   "path": null,
+   "expect": "not-granted",
+   "doc": "Contractors are Contributor on bm-data-dev only.",
+   "key": "SQL_DB_WRITE",
+   "op": "Microsoft.Sql/servers/databases/write",
+   "plane": "control"
+  },
+  {
+   "id": "c30",
+   "principal": "ravi",
+   "scope": "st",
+   "path": null,
+   "expect": "allow",
+   "doc": "Contractors hold Reader on rg-lake (prod).",
+   "key": "SA_READ",
+   "op": "Microsoft.Storage/storageAccounts/read",
+   "plane": "control"
+  },
+  {
+   "id": "c31",
+   "principal": "ravi",
+   "scope": "st-dev",
+   "path": null,
+   "expect": "allow",
+   "doc": "Contributor on bm-data-dev inherits to bmlakedev.",
+   "key": "SA_WRITE",
+   "op": "Microsoft.Storage/storageAccounts/write",
+   "plane": "control"
+  },
+  {
+   "id": "c32",
+   "principal": "ravi",
+   "scope": "st-dev",
+   "path": null,
+   "expect": "allow",
+   "doc": "No deny assignment covers the dev subscription.",
+   "key": "SA_DELETE",
+   "op": "Microsoft.Storage/storageAccounts/delete",
+   "plane": "control"
+  },
+  {
+   "id": "c33",
+   "principal": "amara",
+   "scope": "st",
+   "path": null,
+   "expect": "allow",
+   "doc": "Contributor includes listKeys/action: the account key path to data that disabling Shared Key closes.",
+   "key": "SA_LISTKEYS",
+   "op": "Microsoft.Storage/storageAccounts/listKeys/action",
+   "plane": "control"
+  }
+ ],
+ "universe": [
+  {
+   "scope": "st",
+   "key": "SA_READ",
+   "op": "Microsoft.Storage/storageAccounts/read",
+   "plane": "control"
+  },
+  {
+   "scope": "st",
+   "key": "SA_WRITE",
+   "op": "Microsoft.Storage/storageAccounts/write",
+   "plane": "control"
+  },
+  {
+   "scope": "st",
+   "key": "SA_DELETE",
+   "op": "Microsoft.Storage/storageAccounts/delete",
+   "plane": "control"
+  },
+  {
+   "scope": "st",
+   "key": "SA_LISTKEYS",
+   "op": "Microsoft.Storage/storageAccounts/listKeys/action",
+   "plane": "control"
+  },
+  {
+   "scope": "ct-raw",
+   "key": "CT_READ",
+   "op": "Microsoft.Storage/storageAccounts/blobServices/containers/read",
+   "plane": "control"
+  },
+  {
+   "scope": "ct-phi",
+   "key": "CT_READ",
+   "op": "Microsoft.Storage/storageAccounts/blobServices/containers/read",
+   "plane": "control"
+  },
+  {
+   "scope": "ct-raw",
+   "key": "CT_DELETE",
+   "op": "Microsoft.Storage/storageAccounts/blobServices/containers/delete",
+   "plane": "control"
+  },
+  {
+   "scope": "ct-raw",
+   "key": "BLOB_READ",
+   "op": "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read",
+   "plane": "data"
+  },
+  {
+   "scope": "ct-curated",
+   "key": "BLOB_READ",
+   "op": "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read",
+   "plane": "data"
+  },
+  {
+   "scope": "ct-phi",
+   "key": "BLOB_READ",
+   "op": "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read",
+   "plane": "data"
+  },
+  {
+   "scope": "ct-raw",
+   "key": "BLOB_WRITE",
+   "op": "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/write",
+   "plane": "data"
+  },
+  {
+   "scope": "ct-raw",
+   "key": "BLOB_DELETE",
+   "op": "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/delete",
+   "plane": "data"
+  },
+  {
+   "scope": "sub-data-prod",
+   "key": "RA_WRITE",
+   "op": "Microsoft.Authorization/roleAssignments/write",
+   "plane": "control"
+  },
+  {
+   "scope": "rg-sql",
+   "key": "RG_READ",
+   "op": "Microsoft.Resources/subscriptions/resourceGroups/read",
+   "plane": "control"
+  },
+  {
+   "scope": "sql",
+   "key": "SQL_READ",
+   "op": "Microsoft.Sql/servers/read",
+   "plane": "control"
+  },
+  {
+   "scope": "sql",
+   "key": "SQL_DB_WRITE",
+   "op": "Microsoft.Sql/servers/databases/write",
+   "plane": "control"
+  },
+  {
+   "scope": "kv",
+   "key": "KV_READ",
+   "op": "Microsoft.KeyVault/vaults/read",
+   "plane": "control"
+  },
+  {
+   "scope": "kv",
+   "key": "KV_SECRET_GET",
+   "op": "Microsoft.KeyVault/vaults/secrets/getSecret/action",
+   "plane": "data"
+  },
+  {
+   "scope": "aoai",
+   "key": "AOAI_CHAT",
+   "op": "Microsoft.CognitiveServices/accounts/OpenAI/deployments/chat/completions/action",
+   "plane": "data"
+  },
+  {
+   "scope": "aoai",
+   "key": "AOAI_STORED",
+   "op": "Microsoft.CognitiveServices/accounts/OpenAI/stored-completions/read",
+   "plane": "data"
+  },
+  {
+   "scope": "aoai",
+   "key": "AOAI_DEPLOY_WRITE",
+   "op": "Microsoft.CognitiveServices/accounts/deployments/write",
+   "plane": "control"
+  },
+  {
+   "scope": "dep",
+   "key": "AOAI_DEPLOY_DELETE",
+   "op": "Microsoft.CognitiveServices/accounts/deployments/delete",
+   "plane": "control"
+  }
+ ],
+ "antilever": {
+  "principal": "lena",
+  "role": "Owner",
+  "scope": "sub-data-prod",
+  "case": "c13",
+  "holds": "c15",
+  "deny_holds": null,
+  "deny_probe": {
+   "principal": "lena",
+   "scope": "st",
+   "path": null,
+   "key": "SA_DELETE",
+   "op": "Microsoft.Storage/storageAccounts/delete",
+   "plane": "control"
+  }
+ }
+}

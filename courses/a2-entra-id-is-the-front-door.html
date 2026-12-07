@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- social:start -->
+<meta name="description" content="Leader session 2 of 6. Microsoft Entra ID is the front door to Azure: the four kinds of security principal, managed identities and their lifecycles, MFA and Conditional Access, and why Entra roles and Azure roles are two separate permission systems.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Learn with Phoebe">
+<meta property="og:title" content="Entra ID is the front door - learn azure with phoebe">
+<meta property="og:description" content="Leader session 2 of 6. Every request to Azure starts with a sign-in. Who the principals are, what Conditional Access decides, and why a Global Administrator cannot read your lake by default.">
+<meta property="og:url" content="https://phoebefu6.github.io/learn-azure-with-phoebe/courses/a2-entra-id-is-the-front-door.html">
+<meta property="og:image" content="https://phoebefu6.github.io/learn-azure-with-phoebe/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Entra ID is the front door - learn azure with phoebe">
+<meta name="twitter:description" content="Leader session 2 of 6. Principals, managed identities, Conditional Access and the two permission systems.">
+<meta name="twitter:image" content="https://phoebefu6.github.io/learn-azure-with-phoebe/assets/og-cover.png">
+<!-- social:end -->
+<title>Leader session 2 · Entra ID is the front door - learn azure with phoebe</title>
+<link rel="stylesheet" href="../assets/style.css?v=6">
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="wrap">
+    <span class="crumb"><a href="../index.html">learn-azure-with-phoebe</a> / Leader session 2 of 6</span>
+    <button class="btn" id="toggle-all" type="button">Expand all</button>
+    <button class="btn primary" id="zoom-toggle" type="button">Projector zoom: off</button>
+  </div>
+</div>
+
+<header class="masthead">
+  <div class="wrap">
+    <div class="eyebrow">Learn Azure with Phoebe · Leader track · Session 2 of 6</div>
+    <h1>Entra ID is the <span class="accent">front door</span></h1>
+    <p class="sub">Nothing touches an Azure resource without first signing in. A person opening the portal, a pipeline copying files at 2 a.m., a small app summarising clinic letters: each one presents itself to Microsoft Entra ID (formerly Azure Active Directory) and walks away with a token. Tonight we look at who is standing at that door, what the door checks before it opens, and the surprise that catches most leaders: the most powerful administrator in the directory cannot, by default, read a single file in your lake.</p>
+    <div class="chip-row">
+      <span class="chip level">🟢 Foundations</span>
+      <span class="chip audience">Data and AI leaders, managers, architects</span>
+      <span class="chip audience">No code, no account</span>
+      <span class="chip time">45 min</span>
+    </div>
+    <div class="agenda">
+      <span class="a1" style="flex:1">0-3 · Welcome</span>
+      <span class="a2" style="flex:4">3-18 · Principals, Conditional Access, two systems</span>
+      <span class="a3" style="flex:5">18-40 · Build-along: your identity inventory</span>
+      <span class="a4" style="flex:1">40-45 · Q&amp;A</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="section" id="intro">
+    <div class="section-kicker">
+      <span class="klabel">Part 0</span>
+      <h2>Where we start</h2>
+    </div>
+    <p class="lede">Session 1 put the Entra ID tenant at the top of the scope tree and left it as one box. Tonight we open the box. Microsoft describes Entra ID as "a cloud-based identity and access management service that provides authentication, policy enforcement, and protection for users, devices, apps, and resources." For a data leader that sentence becomes three practical questions: which identities exist in our tenant, what has to be true before one of them gets in, and who is allowed to change the answers. We answer all three on Brackenmoor Clinics, the constructed outpatient network from session 1, whose tenant is <code>brackenmoor.example</code> and whose lake holds a container of sensitive patient data. That container is the reason the front door matters.</p>
+
+    <div class="legend">
+      <span class="pill">🎫 Clear all three quiz questions to stamp your passport</span>
+      <span class="pill">Live = presented in the 45 minutes</span>
+      <span class="pill">Self-study = the full depth, after class</span>
+      <span class="pill">★ Build-along = you make the artifact</span>
+    </div>
+
+    <div class="callout win">
+      <p><strong>★ What you walk out with tonight.</strong> A one-page identity inventory for your data estate, or the one you are planning: every person, group and workload identity, what kind of principal it is, which groups it sits in, who ends its life, and which sign-in policy guards it. Plus one sentence for the next steering meeting: "Entra roles run the directory, Azure roles run the resources, and nobody gets both by default."</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-1">
+    <div class="section-kicker">
+      <span class="klabel">Part 1 · covers identities: users, groups, service principals, managed identities</span>
+      <h2>Who is standing at the door</h2>
+      <span class="tag concept">6 min live</span>
+    </div>
+    <p class="lede">Everything that can be granted access in Azure is a security principal, and Microsoft lists exactly four kinds: "user, group, service principal, or managed identity". People are users. Groups collect users, and groups can contain other groups. Apps sign in as service principals. And Azure resources that need to call other Azure resources, such as a pipeline reading the lake, sign in as managed identities, which are a kind of service principal whose credentials Azure looks after for you. At Brackenmoor the door sees five people, five groups and two workload identities, and the drawing below is the whole cast.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 420" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The constructed Brackenmoor tenant, brackenmoor.example. Five people each point to their groups: amara to platform-admins, jonah to data-eng, lena to bi-analysts and to lake-readers, kofi to ai-team, which is drawn nested inside lake-readers, and ravi to contractors. Below them two managed identities: mi-ingest, user-assigned with an independent lifecycle, and mi-letters, system-assigned and tied to its app. Arrows run from the groups and the identities to a door on the tenant's edge marked sign-in, MFA and Conditional Access. A token leaves the door for kofi carrying the groups ai-team and lake-readers, the second one reached through nesting.">
+        <defs>
+          <filter id="a2aSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="52" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a2aHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a2aAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a2aH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a2aL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a2aS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+          .a2aW { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #FFFFFF; }
+          .a2aA { font: 700 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #003E73; }
+          .a2aN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="a2aH" x="30" y="26">BRACKENMOOR CLINICS (CONSTRUCTED): EVERY PRINCIPAL SIGNS IN AT ONE DOOR</text>
+
+        <g filter="url(#a2aSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="20" y="40" width="640" height="340" rx="16" transform="rotate(-0.3 340 210)" fill="#FFFFFF"/>
+          <rect x="40" y="84" width="100" height="28" rx="6" transform="rotate(-1.5 90 98)" fill="#FFFFFF"/>
+          <rect x="40" y="120" width="100" height="28" rx="6" transform="rotate(1.2 90 134)" fill="#FFFFFF"/>
+          <rect x="40" y="156" width="100" height="28" rx="6" transform="rotate(-1 90 170)" fill="#FFFFFF"/>
+          <rect x="40" y="222" width="100" height="28" rx="6" transform="rotate(1.4 90 236)" fill="#FFFFFF"/>
+          <rect x="40" y="270" width="100" height="28" rx="6" transform="rotate(-1.2 90 284)" fill="#FFFFFF"/>
+          <rect x="200" y="84" width="180" height="28" rx="6" transform="rotate(0.6 290 98)" fill="#EFF6FC"/>
+          <rect x="200" y="120" width="180" height="28" rx="6" transform="rotate(-0.6 290 134)" fill="#EFF6FC"/>
+          <rect x="200" y="156" width="180" height="28" rx="6" transform="rotate(0.5 290 170)" fill="#EFF6FC"/>
+          <rect x="200" y="192" width="180" height="66" rx="8" transform="rotate(-0.4 290 225)" fill="#EFF6FC"/>
+          <rect x="210" y="222" width="160" height="28" rx="6" transform="rotate(0.8 290 236)" fill="#FFFFFF"/>
+          <rect x="200" y="270" width="180" height="28" rx="6" transform="rotate(-0.5 290 284)" fill="#EFF6FC"/>
+          <rect x="40" y="310" width="200" height="50" rx="8" transform="rotate(-0.8 140 335)" fill="#E5FAFF"/>
+          <rect x="255" y="310" width="200" height="50" rx="8" transform="rotate(0.7 355 335)" fill="#E5FAFF"/>
+          <rect x="584" y="150" width="64" height="120" rx="6" transform="rotate(0.5 616 210)" fill="#003E73" stroke="#003E73"/>
+          <rect x="690" y="150" width="170" height="120" rx="10" transform="rotate(1.5 775 210)" fill="#FFB900"/>
+          <path d="M142 98 L196 98" marker-end="url(#a2aAr)"/>
+          <path d="M142 134 L196 134" marker-end="url(#a2aAr)"/>
+          <path d="M142 168 L196 168" marker-end="url(#a2aAr)"/>
+          <path d="M142 178 L196 202" marker-end="url(#a2aAr)"/>
+          <path d="M142 236 L206 236" marker-end="url(#a2aAr)"/>
+          <path d="M142 284 L196 284" marker-end="url(#a2aAr)"/>
+          <path d="M384 226 L578 214" marker-end="url(#a2aAr)"/>
+          <path d="M458 330 L596 276" marker-end="url(#a2aAr)"/>
+          <path d="M650 210 L684 210" marker-end="url(#a2aAr)"/>
+        </g>
+
+        <text class="a2aH" x="36" y="64">Entra ID tenant brackenmoor.example</text>
+        <text class="a2aL" x="54" y="103">amara</text>
+        <text class="a2aL" x="54" y="139">jonah</text>
+        <text class="a2aL" x="54" y="175">lena</text>
+        <text class="a2aL" x="54" y="241">kofi</text>
+        <text class="a2aL" x="54" y="289">ravi</text>
+        <text class="a2aL" x="212" y="103">platform-admins</text>
+        <text class="a2aL" x="212" y="139">data-eng</text>
+        <text class="a2aL" x="212" y="175">bi-analysts</text>
+        <text class="a2aL" x="212" y="210">lake-readers</text>
+        <text class="a2aL" x="222" y="241">ai-team (nested)</text>
+        <text class="a2aL" x="212" y="289">contractors</text>
+        <text class="a2aL" x="52" y="330">mi-ingest</text>
+        <text class="a2aS" x="52" y="348">user-assigned, independent</text>
+        <text class="a2aL" x="267" y="330">mi-letters</text>
+        <text class="a2aS" x="267" y="348">system-assigned, tied to app</text>
+        <text class="a2aS" x="420" y="200">kofi signs in</text>
+        <text class="a2aS" x="470" y="362">pipelines sign in too</text>
+        <text class="a2aA" x="556" y="140">the front door</text>
+        <text class="a2aW" x="592" y="205">sign-in</text>
+        <text class="a2aW" x="592" y="223">MFA, CA</text>
+        <text class="a2aA" x="690" y="140">leaves the tenant</text>
+        <text class="a2aH" x="704" y="176">token: kofi</text>
+        <text class="a2aL" x="704" y="198">groups:</text>
+        <text class="a2aL" x="704" y="218">ai-team</text>
+        <text class="a2aL" x="704" y="236">lake-readers</text>
+        <text class="a2aL" x="704" y="254">(via nesting)</text>
+
+        <text class="a2aN" x="30" y="404">An assignment to lake-readers reaches kofi through ai-team: role assignments are transitive for groups.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - kofi never joined lake-readers himself, yet the yellow token carries it, because his group does</figcaption>
+    </figure>
+
+    <details class="card" open>
+      <summary><span class="mode live">Live</span>Four kinds of security principal<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The RBAC overview defines a security principal as "user, group, service principal, or managed identity", and every access decision in Azure starts from one of those four. Two of them are easy to picture: amara, jonah, lena, kofi and ravi are users, and platform-admins, data-eng, bi-analysts, lake-readers, ai-team and contractors are groups. The other two are where data platforms live. A <strong>service principal</strong> is an app's identity in your tenant; the Application and service principal objects page calls the application object the "template or blueprint" and the service principal its "local representation". A <strong>managed identity</strong> is a service principal that Azure creates for a resource and keeps the credentials for, so nobody ever types or stores a secret for it.</p>
+        <p>Groups carry the weight. The RBAC overview says "Role assignments are transitive for groups": if Brackenmoor grants lake-readers read access on the lake, everyone in lake-readers gets it, and so does everyone in any group inside lake-readers. kofi sits in ai-team, ai-team sits in lake-readers, so kofi can read the lake without anyone ever adding his name. That is the point of groups, and also the thing to audit: a nested group quietly widens every assignment above it. The general theory of role-based and attribute-based access belongs to <a href="https://phoebefu6.github.io/learn-data-access-control-with-phoebe/">Learn Data Access Control with Phoebe</a>; session 3 shows how Azure evaluates it.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>System-assigned or user-assigned<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Managed identities come in two kinds, and the difference is lifecycle. The Managed identities overview describes a <strong>system-assigned</strong> identity as having a "Shared life cycle... When the parent resource is deleted, the managed identity is deleted as well." A <strong>user-assigned</strong> identity has an "Independent life cycle. Must be explicitly deleted", and it "Can be shared" across several resources. The same page says user-assigned identities "are the recommended managed identity type for Microsoft services", and managed identities come "at no extra cost".</p>
+        <p>Brackenmoor uses one of each on purpose. <code>mi-letters</code> is system-assigned to the letter-summary app: when the pilot is retired and the app deleted, its identity and every permission it held disappear with it, which is exactly what you want for a one-off. <code>mi-ingest</code> is user-assigned because several ingest jobs share it and it must survive a job being rebuilt. The price of independence is ownership: a user-assigned identity outlives the thing that created it, so somebody has to be named as the person who deletes it. The build-along puts that name on paper. Builder session 3 creates both kinds by hand: <a href="b3-managed-identities-and-key-vault.html">Managed identities and Key Vault</a>.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The departed engineer's app secret.</strong> An engineer registers an app so a nightly job can read the lake, creates a client secret, and pastes it into the job's config file. The job works for two years. The engineer leaves; their account is disabled the same day. The job keeps running, because it never signed in as the engineer: it signed in as the app, with a secret nobody else knew existed, sitting in a file several people could read. A managed identity would have left no secret to find. The story is a constructed composite of a common pattern.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-2">
+    <div class="section-kicker">
+      <span class="klabel">Part 2 · covers MFA and Conditional Access</span>
+      <h2>What the door checks before it opens</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">A password alone is a weak door. Multifactor authentication (MFA) asks for a second proof, such as an approval on a phone. Conditional Access decides when to ask for it, and when to refuse outright. Microsoft calls Conditional Access the "Zero Trust policy engine", and describes its policies as "if-then statements": if this user, on this device, from this location, then require MFA, or block, or allow. It is evaluated after the first factor of sign-in, and it needs a Microsoft Entra ID P1 licence.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 290" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A left-to-right flow. Three signals, the user or group, the device and the location, feed one if-then policy box, which is evaluated after the first factor of sign-in. Below it a label says the feature needs Microsoft Entra ID P1. The policy has three outcomes: block, which issues no token; require MFA, which leads to access; and allow, which also leads to access. A note says signals go in and a decision comes out, while what the person may touch inside Azure is decided later by Azure RBAC.">
+        <defs>
+          <filter id="a2bSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="64" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a2bHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a2bAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a2bH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a2bL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a2bS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+          .a2bA { font: 700 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #003E73; }
+          .a2bW { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #FFFFFF; }
+          .a2bN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="a2bH" x="30" y="26">CONDITIONAL ACCESS: IF THESE SIGNALS, THEN THIS DECISION</text>
+
+        <g filter="url(#a2bSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="30" y="60" width="170" height="44" rx="8" transform="rotate(-1.2 115 82)" fill="#FFFFFF"/>
+          <rect x="30" y="116" width="170" height="44" rx="8" transform="rotate(1 115 138)" fill="#FFFFFF"/>
+          <rect x="30" y="172" width="170" height="44" rx="8" transform="rotate(-0.8 115 194)" fill="#FFFFFF"/>
+          <rect x="300" y="96" width="220" height="90" rx="10" transform="rotate(0.8 410 141)" fill="#FFB900"/>
+          <rect x="300" y="204" width="220" height="28" rx="6" transform="rotate(-0.6 410 218)" fill="#E5FAFF"/>
+          <rect x="600" y="60" width="130" height="40" rx="8" transform="rotate(1.2 665 80)" fill="#EFF6FC"/>
+          <rect x="600" y="116" width="130" height="40" rx="8" transform="rotate(-1 665 136)" fill="#EFF6FC"/>
+          <rect x="600" y="172" width="130" height="40" rx="8" transform="rotate(0.9 665 192)" fill="#EFF6FC"/>
+          <rect x="760" y="116" width="100" height="40" rx="8" transform="rotate(-1.4 810 136)" fill="#003E73" stroke="#003E73"/>
+          <path d="M204 82 L296 124" marker-end="url(#a2bAr)"/>
+          <path d="M204 138 L296 140" marker-end="url(#a2bAr)"/>
+          <path d="M204 194 L296 158" marker-end="url(#a2bAr)"/>
+          <path d="M524 124 L596 82" marker-end="url(#a2bAr)"/>
+          <path d="M524 140 L596 136" marker-end="url(#a2bAr)"/>
+          <path d="M524 158 L596 190" marker-end="url(#a2bAr)"/>
+          <path d="M734 136 L756 136" marker-end="url(#a2bAr)"/>
+          <path d="M734 190 L760 158" marker-end="url(#a2bAr)"/>
+          <path d="M30 246 L850 246" stroke="#C8C6C4" stroke-dasharray="6 6"/>
+        </g>
+
+        <text class="a2bA" x="30" y="50">signals</text>
+        <text class="a2bA" x="300" y="86">the policy</text>
+        <text class="a2bA" x="600" y="50">decision</text>
+        <text class="a2bL" x="44" y="80">user or group</text>
+        <text class="a2bS" x="44" y="96">ravi in contractors</text>
+        <text class="a2bL" x="44" y="136">device</text>
+        <text class="a2bS" x="44" y="152">managed or not</text>
+        <text class="a2bL" x="44" y="192">location</text>
+        <text class="a2bS" x="44" y="208">network, country</text>
+        <text class="a2bH" x="316" y="124">if-then policy</text>
+        <text class="a2bL" x="316" y="144">evaluated after the</text>
+        <text class="a2bL" x="316" y="162">first factor of sign-in</text>
+        <text class="a2bL" x="316" y="223">needs Microsoft Entra ID P1</text>
+        <text class="a2bL" x="616" y="85">block</text>
+        <text class="a2bL" x="616" y="141">require MFA</text>
+        <text class="a2bL" x="616" y="197">allow</text>
+        <text class="a2bS" x="742" y="84">no token</text>
+        <text class="a2bS" x="776" y="106">token</text>
+        <text class="a2bW" x="776" y="141">access</text>
+
+        <text class="a2bN" x="30" y="268">Signals in, decision out. What the person may touch inside Azure is decided later, by Azure RBAC.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the yellow box decides whether a sign-in succeeds; it never decides which container you may read</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Conditional Access in one sentence<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The What is Conditional Access page gives the sentence: it is the "Zero Trust policy engine", and its policies are "if-then statements". If a member of contractors signs in from an unmanaged laptop, then block. If anyone signs in to the Azure portal, then require MFA. If a member of platform-admins signs in, then require MFA every time. The engine is evaluated after the first factor, so the password (or passkey) has already been checked when the policy runs. It needs Microsoft Entra ID P1, so the first question to ask your identity team is not "do we use Conditional Access?" but "which licence are we on, and which policies are switched on?".</p>
+        <p>For Brackenmoor the constructed policy set is short: MFA for every user, a block for contractors outside a managed device, and MFA every time for platform-admins. Three if-then lines guard the door to a lake that holds sensitive patient data. They do not make the estate compliant with anything on their own; they are one control among many, and a policy that is written but left in report-only mode protects nothing.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>What it does not do<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Conditional Access decides whether a sign-in succeeds and on what terms. It does not decide what the signed-in principal may touch inside Azure. lena can pass every MFA prompt Brackenmoor has and still be unable to read <code>bmlakeprod</code>, because reading a container needs an Azure role assignment at a scope, and that is Azure RBAC, the subject of session 3. The door and the rooms are separate locks.</p>
+        <p>Managed identities sit to one side of it too. <code>mi-ingest</code> has no password and no phone, so there is no MFA prompt to answer; its protection is that it has no secret to leak and that only the resources it is attached to can use it. That is why the inventory you build tonight has a column for the sign-in policy on people and a column for the owner on workload identities: the risks are different shapes.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The policy that only ever reported.</strong> A team writes a sensible Conditional Access policy requiring MFA for the portal, turns it on in report-only mode to watch the impact for a week, and moves on to the next fire. A year later an audit finds the policy still reporting. Everyone believed MFA was enforced because the policy existed. The story is a constructed composite of a common pattern.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-3">
+    <div class="section-kicker">
+      <span class="klabel">Part 3 · covers the two permission systems and elevate access</span>
+      <h2>Two ladders, and one bridge you should not leave down</h2>
+      <span class="tag concept">4 min live</span>
+    </div>
+    <p class="lede">The most expensive misunderstanding in Azure identity is that the directory's top administrator owns everything. They do not. Microsoft runs two separate permission systems: "Azure roles control permissions to manage Azure resources, while Microsoft Entra roles control permissions to manage Microsoft Entra resources." Entra roles manage users, groups and directory settings. Azure roles, such as Owner, Contributor and Reader, manage subscriptions, resource groups and resources at a scope. The two ladders stand side by side with a gap between them, and there is exactly one bridge.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 356" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two ladders side by side. Left, Microsoft Entra roles, which manage the directory: Global Administrator, manage users, manage groups, directory settings, tenant-wide. Right, Azure roles, which manage Azure resources at a scope: Owner, Contributor, Reader and User Access Administrator, at root, management group, subscription, resource group or resource. Between them a gap labelled no default path. One bridge, elevate access, runs from Global Administrator to User Access Administrator at root scope, slash, marked remove it after. A note says classic administrator roles are fully retired as of May 2026.">
+        <defs>
+          <filter id="a2cSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="71" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a2cHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a2cAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a2cH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a2cL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a2cS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+          .a2cB { font: 800 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #7A4F00; }
+          .a2cN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="a2cH" x="30" y="26">TWO PERMISSION SYSTEMS IN ONE TENANT, AND ONE BRIDGE BETWEEN THEM</text>
+
+        <g filter="url(#a2cSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="30" y="44" width="330" height="270" rx="12" transform="rotate(-0.4 195 179)" fill="#EFF6FC"/>
+          <rect x="520" y="44" width="330" height="270" rx="12" transform="rotate(0.4 685 179)" fill="#EFF6FC"/>
+          <rect x="50" y="100" width="290" height="36" rx="6" transform="rotate(-1 195 118)" fill="#FFFFFF"/>
+          <rect x="50" y="146" width="290" height="36" rx="6" transform="rotate(0.8 195 164)" fill="#FFFFFF"/>
+          <rect x="50" y="192" width="290" height="36" rx="6" transform="rotate(-0.7 195 210)" fill="#FFFFFF"/>
+          <rect x="50" y="238" width="290" height="36" rx="6" transform="rotate(0.9 195 256)" fill="#FFFFFF"/>
+          <rect x="540" y="100" width="290" height="36" rx="6" transform="rotate(0.9 685 118)" fill="#FFFFFF"/>
+          <rect x="540" y="146" width="290" height="36" rx="6" transform="rotate(-0.8 685 164)" fill="#FFFFFF"/>
+          <rect x="540" y="192" width="290" height="36" rx="6" transform="rotate(0.7 685 210)" fill="#FFFFFF"/>
+          <rect x="540" y="238" width="290" height="36" rx="6" transform="rotate(-1 685 256)" fill="#E5FAFF"/>
+          <rect x="374" y="160" width="134" height="56" rx="8" transform="rotate(-2 441 188)" fill="#FFB900"/>
+          <path d="M342 120 L372 170" marker-end="url(#a2cAr)"/>
+          <path d="M510 206 L536 248" marker-end="url(#a2cAr)"/>
+        </g>
+
+        <text class="a2cH" x="50" y="68">Microsoft Entra roles</text>
+        <text class="a2cS" x="50" y="86">manage the directory</text>
+        <text class="a2cL" x="64" y="123">Global Administrator</text>
+        <text class="a2cL" x="64" y="169">manage users</text>
+        <text class="a2cL" x="64" y="215">manage groups</text>
+        <text class="a2cL" x="64" y="261">directory settings</text>
+        <text class="a2cS" x="50" y="298">tenant-wide: users, groups, apps</text>
+
+        <text class="a2cH" x="540" y="68">Azure roles</text>
+        <text class="a2cS" x="540" y="86">manage Azure resources at a scope</text>
+        <text class="a2cL" x="554" y="123">Owner</text>
+        <text class="a2cL" x="554" y="169">Contributor</text>
+        <text class="a2cL" x="554" y="215">Reader</text>
+        <text class="a2cL" x="554" y="261">User Access Administrator</text>
+        <text class="a2cS" x="540" y="298">at a scope: root, MG, sub, RG, resource</text>
+
+        <text class="a2cS" x="376" y="104">no default path</text>
+        <text class="a2cS" x="376" y="120">across the gap</text>
+        <text class="a2cL" x="386" y="184">elevate access</text>
+        <text class="a2cL" x="386" y="202">UAA at root (/)</text>
+        <text class="a2cB" x="376" y="234">remove it after</text>
+
+        <text class="a2cN" x="30" y="338">Classic administrator roles are fully retired as of May 2026: these two ladders are what is left.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the yellow bridge is a break-glass: one administrator, one task, then taken down again</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Global Administrator cannot read your lake<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The page Azure roles, Microsoft Entra roles, and classic subscription administrator roles draws the line in one sentence: "Azure roles control permissions to manage Azure resources, while Microsoft Entra roles control permissions to manage Microsoft Entra resources." It then says of the top Entra role that a Global Administrator "by default... doesn't have access to Azure resources." amara can create users, reset passwords and build every group in the Brackenmoor tenant, and still be refused when she opens <code>bmlakeprod</code>, unless someone has given her an Azure role on it.</p>
+        <p>The same page names the fundamental Azure roles: Owner, Contributor, Reader, Role Based Access Control Administrator and User Access Administrator, out of more than 100 built-in roles. The old classic subscription administrator roles are gone; the page says "As of May 2026, classic administrator roles are fully retired", so any runbook that mentions a "co-administrator" is out of date. For the steering meeting the takeaway is organisational: the people who run your directory and the people who run your data estate can be, and often should be, different people with different roles.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Elevate access, and why it is a break-glass<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>There is one bridge. A Global Administrator can switch on a per-user toggle named "Access management for Azure resources", and the Elevate access page says this assigns "the User Access Administrator role in Azure at root scope (/)". From the root, User Access Administrator can grant any Azure role anywhere in the tenant, including to themselves. That is why the page adds: "You should remove this elevated access once you have made the changes".</p>
+        <p>Session 1 noted that "No one has default access to the root management group." Elevate access is the deliberate exception, and it is meant for recovery: a subscription whose only Owner has left, a management group nobody can see. Treat it like a fire-door key. Write down who may use it, log when they did, and check afterwards that it was switched off. Privileged Identity Management can make roles time-limited; these pages name it and go no further.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The global admin who thought they owned the subscriptions.</strong> An IT lead with Global Administrator is asked to check a storage account during an incident and finds an empty list. They assume a fault, flip elevate access to look around, fix the incident, and forget the toggle. Months later a review finds a standing User Access Administrator assignment at the root, held by someone whose job is the directory, not the data. The story is a constructed composite of a common pattern.</p>
+    </div>
+  </section>
+
+  <section class="section" id="demo-1">
+    <div class="section-kicker">
+      <span class="klabel">Build-along</span>
+      <h2>Your identity inventory, on one sheet</h2>
+      <span class="tag demo">★ 22 min · everyone builds</span>
+    </div>
+    <p class="lede">No portal and no account. A sheet of paper with five columns: principal, kind, groups, lifecycle owner, and sign-in policy. One row for every person, group and workload identity that touches your data. Brackenmoor's rows for jonah, <code>mi-ingest</code> and ravi are filled in below as worked examples; they are constructed. Bring the sheet to session 3, where every row gets a role and a scope.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 256" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A hand-drawn worksheet with five columns: principal, kind, groups, lifecycle owner and MFA or Conditional Access. Three constructed Brackenmoor rows. jonah, a user, in data-eng, ended by the HR leaver process, MFA through the all-users policy. mi-ingest, a user-assigned managed identity, in no groups, deleted by the data-eng lead, no MFA because there is no secret. ravi, a user, in contractors, ended on the contract end date by amara, MFA plus a managed device. A yellow tab asks who owns mi-ingest when jonah leaves.">
+        <defs>
+          <filter id="a2dSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="83" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a2dHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a2dAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a2dH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a2dL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a2dS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+          .a2dN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+        </style>
+
+        <g filter="url(#a2dSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="30" y="24" width="820" height="152" rx="8" transform="rotate(-0.3 440 100)" fill="#FFFFFF"/>
+          <path d="M30 56 L850 56"/>
+          <path d="M140 24 L140 176 M280 24 L280 176 M450 24 L450 176 M660 24 L660 176" stroke="#C8C6C4"/>
+          <path d="M40 96 L840 96 M40 136 L840 136" stroke="#EDEBE9"/>
+          <rect x="36" y="100" width="808" height="32" rx="4" fill="#EFF6FC" stroke="#EFF6FC"/>
+          <rect x="30" y="190" width="300" height="28" rx="6" transform="rotate(0.8 180 204)" fill="#FFB900"/>
+        </g>
+
+        <text class="a2dH" x="44" y="45">principal</text>
+        <text class="a2dH" x="154" y="45">kind</text>
+        <text class="a2dH" x="294" y="45">groups</text>
+        <text class="a2dH" x="464" y="45">lifecycle owner</text>
+        <text class="a2dH" x="674" y="45">MFA / CA policy</text>
+        <text class="a2dL" x="44" y="81">jonah</text>
+        <text class="a2dS" x="154" y="81">user</text>
+        <text class="a2dS" x="294" y="81">data-eng</text>
+        <text class="a2dS" x="464" y="81">HR leaver process</text>
+        <text class="a2dS" x="674" y="81">MFA, all-users policy</text>
+        <text class="a2dL" x="44" y="121">mi-ingest</text>
+        <text class="a2dS" x="154" y="121">user-assigned MI</text>
+        <text class="a2dS" x="294" y="121">none</text>
+        <text class="a2dS" x="464" y="121">data-eng lead deletes it</text>
+        <text class="a2dS" x="674" y="121">no MFA: no secret</text>
+        <text class="a2dL" x="44" y="160">ravi</text>
+        <text class="a2dS" x="154" y="160">user</text>
+        <text class="a2dS" x="294" y="160">contractors</text>
+        <text class="a2dS" x="464" y="160">contract end date, amara</text>
+        <text class="a2dS" x="674" y="160">MFA + managed device</text>
+        <text class="a2dL" x="44" y="209">Who owns mi-ingest when jonah leaves?</text>
+
+        <text class="a2dN" x="350" y="209">Constructed rows. The owner column is where gaps hide.</text>
+        <text class="a2dN" x="30" y="242">Five columns, one row per principal. Workload identities get a row too.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the rows are constructed for Brackenmoor; the five columns are the part to copy</figcaption>
+    </figure>
+
+    <div class="steps">
+      <div class="step">
+        <p><strong>List every principal that touches your data.</strong> People first, then groups, then anything that signs in without a person: pipelines, scheduled jobs, apps, notebooks running on a schedule. If you do not know how a job signs in, write "unknown, ask the platform team"; that row is already a finding.</p>
+        <div class="prompt-box good"><span class="label">★ Brackenmoor's cast</span>Users:      amara, jonah, lena, kofi, ravi
+Groups:     platform-admins, data-eng, bi-analysts, lake-readers, ai-team (inside lake-readers), contractors
+Workloads:  mi-ingest (ingest pipeline), mi-letters (letter-summary app)</div>
+      </div>
+      <div class="step">
+        <p><strong>Write the kind and the groups for each row.</strong> User, group, service principal or managed identity; for managed identities, system-assigned or user-assigned. For groups, follow the nesting all the way up: every group a group sits inside is a group its members inherit.</p>
+        <div class="prompt-box good"><span class="label">★ Worked row: jonah</span>Principal:   jonah
+Kind:        user
+Groups:      data-eng
+Owner:       HR leaver process ends the account
+Sign-in:     MFA required by the all-users Conditional Access policy</div>
+      </div>
+      <div class="step">
+        <p><strong>Name the lifecycle owner.</strong> For a person, the process that ends their access when they leave. For a user-assigned managed identity or a service principal, a named person who deletes it when the workload is retired. System-assigned identities answer this themselves: they go when their resource goes.</p>
+        <div class="prompt-box good"><span class="label">★ Worked row: mi-ingest</span>Principal:   mi-ingest
+Kind:        managed identity, user-assigned (shared by the ingest jobs)
+Groups:      none
+Owner:       data-eng lead; must be deleted explicitly, it outlives any one job
+Sign-in:     no password, no MFA prompt; nothing to leak</div>
+      </div>
+      <div class="step">
+        <p><strong>Record the sign-in policy.</strong> Which Conditional Access policy applies to each person or group, and whether it is enforced or only reporting. If you are not sure your tenant has Entra ID P1, write that down too: without it, there is no Conditional Access to record.</p>
+        <div class="prompt-box good"><span class="label">★ Worked row: ravi</span>Principal:   ravi
+Kind:        user
+Groups:      contractors
+Owner:       amara, on the contract end date
+Sign-in:     MFA + managed device; blocked from unmanaged laptops (enforced, not report-only)</div>
+      </div>
+      <div class="step">
+        <p><strong>Circle the gaps.</strong> Any workload identity without a named owner, any secret stored in a file, any group with members it should not have. These circles are what you take to your identity team, and what session 3 turns into role assignments.</p>
+        <div class="prompt-box good"><span class="label">★ The finding on Brackenmoor's sheet</span>mi-ingest is owned by "the data-eng lead", and jonah is the data-eng lead.
+If jonah leaves, the identity keeps working and nobody is named to retire it.
+Fix: name a second owner, the platform-admins group, before session 3.</div>
+      </div>
+    </div>
+
+    <div class="prompt-box bad"><span class="label">✗ The identity sheet that hides three incidents</span>one shared "admin@" account the whole platform team logs in with
+a client secret pasted into the pipeline's config file
+contractors added to data-eng "so they can see the same things"</div>
+
+    <div class="callout tip">
+      <p><strong>Ask "who signs in?" before "who has access?".</strong> Access reviews usually start from roles. Start one step earlier, from the principals: a workload identity with no owner, or a secret in a file, is a door left open before any role is ever checked.</p>
+    </div>
+  </section>
+
+  <section class="section" id="exercise">
+    <div class="section-kicker">
+      <span class="klabel">Homework</span>
+      <h2>Before session 3</h2>
+      <span class="tag exercise">30 min</span>
+    </div>
+    <ol>
+      <li><strong>Find your workload identities.</strong> Ask the platform team for every service principal and managed identity that touches your data platform, and which are system-assigned or user-assigned. Add each to your sheet with an owner.</li>
+      <li><strong>Find the secrets.</strong> Ask which jobs still sign in with a client secret, and where those secrets are kept. Each one is a candidate for a managed identity; builder session 3 shows the swap.</li>
+      <li><strong>Find the policies.</strong> Ask which licence your tenant is on, which Conditional Access policies exist, and which are enforced rather than report-only. Write the answer next to each group.</li>
+      <li><strong>Find the bridge.</strong> Ask who in your organisation holds Global Administrator, whether anyone currently has elevate access switched on, and who checks that it is switched off again.</li>
+    </ol>
+  </section>
+
+  <section class="section" id="quiz">
+    <div class="section-kicker">
+      <span class="klabel">Check yourself</span>
+      <h2>Three questions</h2>
+    </div>
+    <p>Clear all three and leader session 2 gets stamped in your passport.</p>
+
+    <div class="quiz-q" data-answer="1">
+      <p class="qtext">1 · Brackenmoor retires the letter-summary app and deletes it. Which identity is deleted along with it, with no one having to remember?</p>
+      <button class="qopt" type="button">A · mi-ingest, because every managed identity follows its resource</button>
+      <button class="qopt" type="button">B · mi-letters, because a system-assigned identity shares its resource's lifecycle</button>
+      <button class="qopt" type="button">C · Neither: all managed identities must be deleted by hand</button>
+      <button class="qopt" type="button">D · kofi's user account, because he is in ai-team</button>
+      <p class="qwhy">A system-assigned identity has a "Shared life cycle... When the parent resource is deleted, the managed identity is deleted as well." <code>mi-letters</code> is system-assigned to the app. <code>mi-ingest</code> is user-assigned, with an "Independent life cycle. Must be explicitly deleted", which is why it needs a named owner.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="3">
+      <p class="qtext">2 · amara is a Global Administrator in the Brackenmoor tenant. Can she read blobs in <code>bmlakeprod</code> by default?</p>
+      <button class="qopt" type="button">A · Yes: Global Administrator is the top role, so it covers every resource</button>
+      <button class="qopt" type="button">B · Yes, but only containers outside <code>phi</code></button>
+      <button class="qopt" type="button">C · Only if she passes MFA, because Conditional Access grants the access</button>
+      <button class="qopt" type="button">D · No: Entra roles and Azure roles are separate systems; even elevate access only gives her User Access Administrator at root</button>
+      <p class="qwhy">A Global Administrator "by default... doesn't have access to Azure resources." Elevate access assigns "the User Access Administrator role in Azure at root scope (/)", which lets her grant roles, not read data, and should be removed afterwards. Conditional Access decides the sign-in, never the resource access.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="0">
+      <p class="qtext">3 · kofi is a member of ai-team, and ai-team is a member of lake-readers. Brackenmoor assigns a read role on the lake to lake-readers. Does it reach kofi?</p>
+      <button class="qopt" type="button">A · Yes: role assignments are transitive for groups, so it flows through ai-team to him</button>
+      <button class="qopt" type="button">B · No: only direct members of lake-readers are covered</button>
+      <button class="qopt" type="button">C · Only after kofi is added to lake-readers by name</button>
+      <button class="qopt" type="button">D · Only if ai-team also gets its own assignment</button>
+      <p class="qwhy">The RBAC overview says "Role assignments are transitive for groups." Nesting is convenient and it widens access silently, which is why the build-along follows every group's nesting to the top.</p>
+    </div>
+
+    <p class="quiz-score"></p>
+  </section>
+
+  <section class="section" id="official">
+    <div class="section-kicker">
+      <span class="klabel">Sources covered</span>
+      <h2>What this session teaches, and where it came from</h2>
+    </div>
+    <div class="covered">
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">What Entra ID is</span><span class="note">What is Microsoft Entra?, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">The four kinds of security principal; transitive group assignments</span><span class="note">What is Azure role-based access control (Azure RBAC)?, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Service principals and application objects</span><span class="note">Application and service principal objects in Microsoft Entra ID, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">System-assigned and user-assigned managed identities</span><span class="note">Managed identities for Azure resources, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">MFA and Conditional Access, P1 requirement</span><span class="note">What is Conditional Access?, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Entra roles vs Azure roles; Global Administrator default; classic roles retired</span><span class="note">Azure roles, Microsoft Entra roles, and classic subscription administrator roles, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Elevate access to User Access Administrator at root</span><span class="note">Elevate access to manage all Azure subscriptions and management groups, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">The Entra ID rename date</span><span class="note">Reported: the rename from Azure Active Directory is widely reported as July 2023; the Microsoft page we read does not state the date</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">Brackenmoor Clinics, its policies and the three real-world stories</span><span class="note">Constructed: a fictional clinic network and composites of common patterns</span></div>
+    </div>
+    <p class="mono" style="margin-top:14px">Every fact on this page, and its verification tier, is recorded in the course's source map.</p>
+  </section>
+
+  <section class="cheat" id="cheatsheet">
+    <h3>Leader session 2 cheat sheet <span>· pin this</span></h3>
+    <div class="grid-2">
+      <div class="cheat-item"><b>The front door</b><span>Every request to Azure starts with a sign-in to Microsoft Entra ID and a token.</span></div>
+      <div class="cheat-item"><b>Four principals</b><span>User, group, service principal, managed identity. Group assignments are transitive.</span></div>
+      <div class="cheat-item"><b>Managed identities</b><span>System-assigned dies with its resource; user-assigned lives on and needs an owner. No extra cost.</span></div>
+      <div class="cheat-item"><b>Conditional Access</b><span>If-then policies on user, device and location; needs Entra ID P1. Decides sign-in, not resources.</span></div>
+      <div class="cheat-item"><b>Two systems</b><span>Entra roles run the directory, Azure roles run the resources. Global Administrator cannot read your lake by default.</span></div>
+      <div class="cheat-item"><b>The bridge</b><span>Elevate access: User Access Administrator at root (/). A break-glass; remove it after.</span></div>
+    </div>
+  </section>
+
+  <div class="callout next">
+    <span class="nx-pill">Next session</span>
+    <p>The door is open; now which rooms? Session 3 takes every row on tonight's sheet and gives it a role and a scope, then walks through how Azure decides, request by request, whether lena may read the <code>curated</code> container and why ravi may not touch <code>phi</code>.</p>
+  </div>
+
+  <footer class="pagefoot">
+    <span>Leader session 2 of 6 · learn-azure-with-phoebe · by Phoebe Fu &nbsp;·&nbsp; 📚 <a href="https://phoebefu6.github.io/learn-with-phoebe/">Learn with Phoebe ↗</a></span>
+    <span><a href="a1-what-azure-is-to-a-data-team.html">← Prev: What Azure is to a data team</a> &nbsp;·&nbsp; <a href="a3-who-can-do-what-and-where.html">Next: Who can do what, and where →</a></span>
+  </footer>
+
+</main>
+
+<script src="../assets/app.js?v=3"></script>
+</body>
+</html>

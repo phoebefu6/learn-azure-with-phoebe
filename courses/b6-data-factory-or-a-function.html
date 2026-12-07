@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- social:start -->
+<meta name="description" content="Builder session 6 of 8. Data Factory's seven nouns and three trigger types, a Python v2 Function App with three decorators, and how to choose between a pipeline and a Function by the shape of the work, with the real output of a local run.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Learn with Phoebe">
+<meta property="og:title" content="Data Factory or a Function - learn azure with phoebe">
+<meta property="og:description" content="Builder session 6 of 8. Pipelines move data with connectors; Functions run your code when something happens. Build a three-decorator Function App and call it on your laptop.">
+<meta property="og:url" content="https://phoebefu6.github.io/learn-azure-with-phoebe/courses/b6-data-factory-or-a-function.html">
+<meta property="og:image" content="https://phoebefu6.github.io/learn-azure-with-phoebe/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Data Factory or a Function - learn azure with phoebe">
+<meta name="twitter:description" content="Builder session 6 of 8. Triggers, activities, decorators, Flex Consumption, the 230-second HTTP limit, and a Function App called directly on a laptop.">
+<meta name="twitter:image" content="https://phoebefu6.github.io/learn-azure-with-phoebe/assets/og-cover.png">
+<!-- social:end -->
+<title>Builder session 6 · Data Factory or a Function - learn azure with phoebe</title>
+<link rel="stylesheet" href="../assets/style.css?v=6">
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="wrap">
+    <span class="crumb"><a href="../index.html">learn-azure-with-phoebe</a> / Builder session 6 of 8</span>
+    <button class="btn" id="toggle-all" type="button">Expand all</button>
+    <button class="btn primary" id="zoom-toggle" type="button">Projector zoom: off</button>
+  </div>
+</div>
+
+<header class="masthead">
+  <div class="wrap">
+    <div class="eyebrow">Learn Azure with Phoebe · Builder track · Session 6 of 8</div>
+    <h1>Data Factory or <span class="accent">a Function</span></h1>
+    <p class="sub">Brackenmoor's data now has a lake, roles, identities, databases and a Fabric lakehouse. What it does not have yet is anything that moves on its own. Tonight you meet the two Azure tools data teams reach for first: Data Factory, where a pipeline of activities copies and transforms data on a trigger, and Azure Functions, where a few lines of your own Python wake up when a request, a timer or a new file arrives. You build a three-decorator Function App, call it on your laptop with the real output pasted below, and leave with a rule for picking one or the other by the shape of the work.</p>
+    <div class="chip-row">
+      <span class="chip level">🟠 Applied</span>
+      <span class="chip audience">Data engineers, analytics engineers, builders</span>
+      <span class="chip audience">Laptop + Azure free account</span>
+      <span class="chip time">45 min</span>
+    </div>
+    <div class="agenda">
+      <span class="a1" style="flex:1">0-3 · Welcome</span>
+      <span class="a2" style="flex:4">3-18 · Pipelines, decorators, choosing</span>
+      <span class="a3" style="flex:5">18-40 · Build-along: a Function App, called locally</span>
+      <span class="a4" style="flex:1">40-45 · Q&amp;A</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="section" id="intro">
+    <div class="section-kicker">
+      <span class="klabel">Part 0</span>
+      <h2>Where we start</h2>
+    </div>
+    <p class="lede">Every night Brackenmoor Clinics, our constructed outpatient network, needs the day's appointments extract copied into the <code>raw</code> container of <code>bmlakeprod</code>, and every time a file lands there, someone wants to know about it. You can build that with a Data Factory pipeline, with an Azure Function, or with both, and the wrong pick is not a disaster on day one. It becomes one a year later, when the "small script" has grown into a pile of connectors and retries nobody can see. Tonight is about seeing both tools clearly enough to choose on purpose. The build-along runs on your laptop; the steps that need Core Tools, a subscription or the Fabric trial are shown in boxes that say so.</p>
+
+    <div class="legend">
+      <span class="pill">🎫 Clear all three quiz questions to stamp your passport</span>
+      <span class="pill">Live = presented in the 45 minutes</span>
+      <span class="pill">Self-study = the full depth, after class</span>
+      <span class="pill">★ Build-along = you make the artifact</span>
+    </div>
+
+    <div class="callout win">
+      <p><strong>★ What you walk out with tonight.</strong> A <code>function_app.py</code> with three functions, one per trigger type you will meet most: an HTTP function <code>ingest_status</code>, a timer <code>nightly_copy</code> set for 01:30, and a blob trigger <code>on_new_file</code> on <code>raw/appointments/</code>. You load it with azure-functions 1.26.0, list the three triggers, and call the HTTP function directly, getting back <code>status 200 application/json</code> and the partition path for 5 November 2026. You also know the honest gap: Core Tools would not install on the build machine, so <code>func start</code> is shown, not run.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-1">
+    <div class="section-kicker">
+      <span class="klabel">Part 1 · covers Data Factory's parts and triggers</span>
+      <h2>A pipeline is activities, started by a trigger</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">Azure Data Factory is Microsoft's managed service for moving and transforming data without writing the plumbing yourself. Its vocabulary is small and worth learning exactly, because the same nouns reappear in Fabric's Data Factory. Azure Data Factory introduction defines the centre of it in one line: a pipeline is "a logical grouping of activities that performs a unit of work".</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 304" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three trigger types on the left: schedule, on wall-clock times; tumbling window, fixed windows that keep state and allow backfill; event-based, on a storage or custom event. Each arrow starts the pipeline on the right, a logical grouping of activities. Inside it, three activity kinds: Copy for data movement, highlighted, Data flow for data transformation, and Control for control flow. Below them, the parts an activity leans on: a dataset describing the data, a linked service holding the connection, and an integration runtime, the compute where the work runs. A note gives the constructed Brackenmoor example: Copy moves the appointments extract into raw.">
+        <defs>
+          <filter id="b6aSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="61" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b6aHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="b6aAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b6aH { font: 800 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b6aL { font: 600 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b6aS { font: 400 11px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+          .b6aI { font: 400 11px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b6aA { font: 700 11px Inter, "Segoe UI", sans-serif; fill: #003E73; }
+          .b6aN { font: 400 12px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="b6aH" x="30" y="26">SEVEN NOUNS: A TRIGGER STARTS A PIPELINE, ITS ACTIVITIES DO THE WORK</text>
+        <text class="b6aA" x="30" y="50">three trigger types</text>
+
+        <g filter="url(#b6aSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="30" y="60" width="200" height="56" rx="8" transform="rotate(-1.2 130 88)" fill="#FFFFFF"/>
+          <rect x="30" y="130" width="200" height="56" rx="8" transform="rotate(0.9 130 158)" fill="#FFFFFF"/>
+          <rect x="30" y="200" width="200" height="56" rx="8" transform="rotate(-0.7 130 228)" fill="#FFFFFF"/>
+          <path d="M234 88 L266 88" marker-end="url(#b6aAr)"/>
+          <path d="M234 158 L266 158" marker-end="url(#b6aAr)"/>
+          <path d="M234 228 L266 228" marker-end="url(#b6aAr)"/>
+          <rect x="270" y="50" width="580" height="216" rx="10" transform="rotate(0.3 560 158)" fill="#EFF6FC"/>
+          <rect x="290" y="94" width="170" height="52" rx="8" transform="rotate(-1.5 375 120)" fill="#FFB900"/>
+          <rect x="480" y="94" width="170" height="52" rx="8" transform="rotate(1 565 120)" fill="#FFFFFF"/>
+          <rect x="670" y="94" width="160" height="52" rx="8" transform="rotate(-0.8 750 120)" fill="#FFFFFF"/>
+          <rect x="290" y="180" width="170" height="52" rx="8" transform="rotate(1.2 375 206)" fill="url(#b6aHc)"/>
+          <rect x="480" y="180" width="170" height="52" rx="8" transform="rotate(-1 565 206)" fill="#E5FAFF"/>
+          <rect x="670" y="180" width="160" height="52" rx="8" transform="rotate(0.8 750 206)" fill="#E5FAFF"/>
+          <path d="M375 150 L375 174" marker-end="url(#b6aAr)"/>
+          <path d="M463 206 L474 206" marker-end="url(#b6aAr)"/>
+          <path d="M653 206 L664 206" marker-end="url(#b6aAr)"/>
+        </g>
+
+        <text class="b6aL" x="44" y="84">Schedule</text>
+        <text class="b6aS" x="44" y="102">fires on wall-clock times</text>
+        <text class="b6aL" x="44" y="154">Tumbling window</text>
+        <text class="b6aS" x="44" y="172">fixed windows, keeps state</text>
+        <text class="b6aL" x="44" y="224">Event-based</text>
+        <text class="b6aS" x="44" y="242">storage or custom event</text>
+
+        <text class="b6aL" x="290" y="76">Pipeline: a logical grouping of activities that performs a unit of work</text>
+        <text class="b6aL" x="302" y="116">Copy activity</text>
+        <text class="b6aI" x="302" y="134">data movement</text>
+        <text class="b6aL" x="492" y="116">Data flow activity</text>
+        <text class="b6aS" x="492" y="134">data transformation</text>
+        <text class="b6aL" x="682" y="116">Control activity</text>
+        <text class="b6aS" x="682" y="134">control flow</text>
+        <text class="b6aL" x="302" y="202">Dataset</text>
+        <text class="b6aS" x="302" y="220">the shape of the data</text>
+        <text class="b6aL" x="492" y="202">Linked service</text>
+        <text class="b6aS" x="492" y="220">the connection</text>
+        <text class="b6aL" x="682" y="202">Integration runtime</text>
+        <text class="b6aS" x="682" y="220">where the work runs</text>
+        <text class="b6aA" x="290" y="254">Constructed Brackenmoor example: Copy moves the appointments extract into raw</text>
+
+        <text class="b6aN" x="30" y="290">Nouns and the three trigger types: Azure Data Factory introduction; Pipeline execution and triggers.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the yellow Copy activity is the one a data team writes most; everything under it is what it needs to run</figcaption>
+    </figure>
+
+    <details class="card" open>
+      <summary><span class="mode live">Live</span>Seven nouns<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Azure Data Factory introduction lists the components: pipelines, activities, datasets, linked services, data flows, integration runtimes and triggers. Read them as one sentence. A <strong>pipeline</strong> groups <strong>activities</strong>, which come in three kinds: data movement (the Copy activity), data transformation (a mapping <strong>data flow</strong> is one) and control (the branching and looping around them). An activity reads and writes <strong>datasets</strong>, which describe the data it points at; a dataset reaches its store through a <strong>linked service</strong>, which holds the connection; and the work runs on an <strong>integration runtime</strong>, the compute. A <strong>trigger</strong> decides when the pipeline starts.</p>
+        <p>Pipeline execution and triggers says there are "three types of triggers". A <strong>schedule</strong> trigger fires on wall-clock times. A <strong>tumbling window</strong> trigger fires for a series of fixed, back-to-back windows while "retaining state", which is why it can backfill missed windows, run with a concurrency from 1 to 50, and is tied one-to-one to a single pipeline. An <strong>event-based</strong> trigger fires on a storage event, such as a new blob, or on a custom event through Event Grid. For Brackenmoor that maps neatly: a schedule for the nightly appointments copy, a tumbling window if finance wants every hour of November processed exactly once even after an outage, and a storage event when a clinic drops a file at an odd time.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Data Factory in Fabric is the next generation<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The Azure Data Factory introduction now opens with a tip: "Data Factory in Microsoft Fabric is the next generation of Azure Data Factory", and "If you're new to data integration, start with Fabric Data Factory". Read it carefully. It does not say Azure Data Factory is going away, and it still runs; the page simply points new work at Fabric. The nouns carry over: Fabric Data Factory has pipelines and a Copy activity too, and the build-along shows one in the trial.</p>
+        <p>The big difference is who pays and how. In Fabric, pipeline operations count as background work on a Fabric capacity, so they draw on the same capacity as Brackenmoor's lakehouse and reports, and Fabric smooths background work over 24 hours rather than billing each run alone. Leader session 5 draws the picture (<a href="a5-fabric-in-one-picture.html">Fabric in one picture</a>) and the bench measures it with numbers (<a href="b8-the-rbac-and-capacity-bench.html#bench">the capacity bench</a>). Whether a given team should move existing Data Factory or Synapse pipelines into Fabric is a judgement Microsoft's own pages leave open; leader session 5 teaches that disagreement rather than settling it.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The schedule that could not catch up.</strong> A team ran its hourly billing load on a schedule trigger. A source system was down for six hours one Sunday, the schedule fired on time into an empty source, and Monday's report quietly missed the morning. Nobody could say which hours had loaded and which had not. A tumbling window trigger keeps state per window, so the six missed windows would have been visible and could be backfilled. The story is a constructed composite; the lesson is that "every hour, exactly once" is a different requirement from "at the top of every hour", and the trigger type is where you say which one you mean.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-2">
+    <div class="section-kicker">
+      <span class="klabel">Part 2 · covers Azure Functions in the Python v2 model</span>
+      <h2>Three decorators, three ways to wake up</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">An Azure Function is your own code that runs when something happens, on compute you do not manage. In Python the current way to write one is the v2 programming model: one file, <code>function_app.py</code>, where a decorator above each function says what wakes it. Azure Functions Python developer reference calls v2 "a decorator-based approach" and says "This model version is recommended for new Python apps".</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 320" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three events on the left each wake one function in function_app.py on the right. An HTTP request to /api/ingest-status wakes the app.route decorator on ingest_status, which returns JSON with status 200. A timer on the six-field schedule 0 30 1 * * *, 01:30 daily, wakes app.schedule on nightly_copy, which logs the start of the copy. A new file in raw/appointments wakes app.blob_trigger on on_new_file, highlighted, which logs the blob name and size. All three hang off one app object, func.FunctionApp.">
+        <defs>
+          <filter id="b6bSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="67" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b6bHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="b6bAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b6bH { font: 800 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b6bL { font: 600 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b6bS { font: 400 11px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+          .b6bA { font: 700 11px Inter, "Segoe UI", sans-serif; fill: #003E73; }
+          .b6bN { font: 400 12px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="b6bH" x="30" y="26">ONE function_app.py, THREE DECORATORS, THREE EVENTS THAT WAKE THEM</text>
+        <text class="b6bA" x="30" y="76">what happens</text>
+
+        <g filter="url(#b6bSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="300" y="44" width="550" height="246" rx="10" transform="rotate(-0.3 575 167)" fill="#EFF6FC"/>
+          <rect x="30" y="86" width="230" height="56" rx="8" transform="rotate(1.2 145 114)" fill="#FFFFFF"/>
+          <rect x="30" y="156" width="230" height="56" rx="8" transform="rotate(-1 145 184)" fill="#FFFFFF"/>
+          <rect x="30" y="226" width="230" height="56" rx="8" transform="rotate(0.8 145 254)" fill="url(#b6bHc)"/>
+          <rect x="320" y="86" width="510" height="56" rx="8" transform="rotate(-0.5 575 114)" fill="#FFFFFF"/>
+          <rect x="320" y="156" width="510" height="56" rx="8" transform="rotate(0.4 575 184)" fill="#FFFFFF"/>
+          <rect x="320" y="226" width="510" height="56" rx="8" transform="rotate(-0.4 575 254)" fill="#FFB900"/>
+          <path d="M264 114 L314 114" marker-end="url(#b6bAr)"/>
+          <path d="M264 184 L314 184" marker-end="url(#b6bAr)"/>
+          <path d="M264 254 L314 254" marker-end="url(#b6bAr)"/>
+        </g>
+
+        <text class="b6bL" x="320" y="68">function_app.py · app = func.FunctionApp()</text>
+
+        <text class="b6bL" x="44" y="110">HTTP request</text>
+        <text class="b6bS" x="44" y="128">GET /api/ingest-status?day=</text>
+        <text class="b6bL" x="44" y="180">Timer</text>
+        <text class="b6bS" x="44" y="198">NCRONTAB 0 30 1 * * *, 01:30</text>
+        <text class="b6bL" x="44" y="250">New file lands in raw</text>
+        <text class="b6bS" x="44" y="268">raw/appointments/{name}</text>
+
+        <text class="b6bL" x="334" y="110">@app.route(route="ingest-status")</text>
+        <text class="b6bS" x="334" y="128">def ingest_status: returns JSON with status 200</text>
+        <text class="b6bL" x="334" y="180">@app.schedule(schedule="0 30 1 * * *")</text>
+        <text class="b6bS" x="334" y="198">def nightly_copy: logs that the 01:30 copy starts</text>
+        <text class="b6bL" x="334" y="250">@app.blob_trigger(path="raw/appointments/{name}")</text>
+        <text class="b6bL" x="334" y="268">def on_new_file: logs the blob name and its bytes</text>
+
+        <text class="b6bN" x="30" y="310">The six-field schedule starts with seconds. Model: Azure Functions Python developer reference.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the yellow blob trigger is the one that turns a lake into something that reacts: a file lands, code runs</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Decorators in one file<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The v2 pattern on the Python developer reference is short: <code>app = func.FunctionApp()</code>, then a decorator above each function, such as <code>@app.route</code> for HTTP, <code>@app.schedule</code> or <code>@app.timer_trigger</code> for a timer, and binding decorators such as <code>@app.blob_input</code> or <code>@app.queue_output</code>. Functions live in <code>function_app.py</code>, or in blueprints made with <code>func.Blueprint()</code> and registered with <code>app.register_functions(bp)</code> when one file gets too long. The older v1 model, a <code>function.json</code> per function, "supports legacy apps"; do not start anything new on it.</p>
+        <p>Timer schedules are six-field NCRONTAB, seconds first. The page's own example, <code>"0 */10 * * * *"</code>, fires every 10 minutes; Brackenmoor's <code>"0 30 1 * * *"</code> fires at 01:30:00 every day. Core Tools is how you create and run a project locally. Run functions locally gives the init command for a v2 Python project, <code>func init MyProjFolder --worker-runtime python --model V2</code>, and you start the local host with <code>func start</code> from the project root, which serves HTTP functions at <code>http://localhost:7071/api/&lt;function&gt;</code>. Core Tools v4 is the generally available version; a new Azure Functions CLI, func v5, is in preview. <code>local.settings.json</code> holds local settings and is never published.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Plans: Flex Consumption, and the 230-second answer<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Where a Function runs is a hosting plan. Azure Functions hosting options lists Flex Consumption, Premium, Dedicated, Container Apps and the Consumption plan, and is direct about the last one: "The Consumption plan is a legacy hosting plan. For new serverless function apps, use the Flex Consumption plan." Linux is the only supported operating system for Python, and Flex Consumption is Linux only, with instance memory of 512 MB, 2,048 MB or 4,096 MB, scaling out to as many as 1,000 instances. It bills "based on number of executions, the memory of instances when they're actively executing functions, plus the cost of any always ready instances". One honest wrinkle: the same page marks Linux Consumption "Retired" in a table while its prose says hosting on Linux Consumption "is retiring on 30 September 2028". Read that as legacy either way, and build on Flex Consumption.</p>
+        <p>Two limits shape what a Function is for. Execution timeouts on Flex, Premium, Dedicated and Container Apps default to 30 minutes with no fixed maximum; on legacy Consumption the default is 5 minutes and the maximum 10. And whatever the plan, an HTTP-triggered function must respond within 230 seconds. A function that takes longer has to answer early and finish the work somewhere else.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The status endpoint that timed out on month-end.</strong> An HTTP function did the reconciliation itself before answering: read every file of the day, add up the totals, return the result. On ordinary days it answered in seconds. On month-end the files were large, the work ran past 230 seconds, and callers got an error even though the function kept going. The fix was to make the HTTP function only accept the request and hand the work to a queue, answering at once. The story is a constructed composite; the 230-second limit is Microsoft's, on Azure Functions hosting options.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-3">
+    <div class="section-kicker">
+      <span class="klabel">Part 3 · covers choosing between a pipeline and a Function</span>
+      <h2>Pick by the shape of the work</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">Both tools can copy a file at 01:30. That is why teams pick by habit and regret it later. The better question is what the work looks like over a year: how many sources and steps, how much of it is your own logic, and how long each run takes. Answer those three and the choice mostly makes itself. Pipeline design in depth belongs to learn-data-pipelines (<a href="https://phoebefu6.github.io/learn-data-pipelines-with-phoebe/">learn-data-pipelines ↗</a>) and scheduling and dependencies to learn-data-orchestration (<a href="https://phoebefu6.github.io/learn-data-orchestration-with-phoebe/">learn-data-orchestration ↗</a>); these pages only pick the Azure service.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 290" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A decision sketch. One question at the top, what shape is the work, branches three ways. Many copy or move steps across sources with connectors leads to a pipeline. Custom code on one event, short, where HTTP must answer within 230 seconds, leads to a Function. Long or heavy work, such as hours of transformation, leads to neither alone, highlighted: orchestrate it with one and run the work on compute built for it.">
+        <defs>
+          <filter id="b6cSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="73" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b6cHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="b6cAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b6cH { font: 800 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b6cL { font: 600 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b6cS { font: 400 11px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+          .b6cV { font: 800 18px Inter, "Segoe UI", sans-serif; fill: #003E73; }
+          .b6cN { font: 400 12px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="b6cH" x="30" y="26">ONE QUESTION, THREE ANSWERS: WHAT SHAPE IS THE WORK?</text>
+
+        <g filter="url(#b6cSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="330" y="44" width="220" height="44" rx="8" transform="rotate(-0.8 440 66)" fill="#EFF6FC"/>
+          <path d="M380 92 L170 142" marker-end="url(#b6cAr)"/>
+          <path d="M440 92 L440 142" marker-end="url(#b6cAr)"/>
+          <path d="M500 92 L710 142" marker-end="url(#b6cAr)"/>
+          <rect x="40" y="146" width="250" height="104" rx="8" transform="rotate(-1.2 165 198)" fill="#EFF6FC"/>
+          <rect x="315" y="146" width="250" height="104" rx="8" transform="rotate(0.9 440 198)" fill="#E5FAFF"/>
+          <rect x="590" y="146" width="250" height="104" rx="8" transform="rotate(-0.7 715 198)" fill="#FFB900"/>
+        </g>
+
+        <text class="b6cL" x="440" y="71" text-anchor="middle">What shape is the work?</text>
+
+        <text class="b6cL" x="56" y="170">Many copy or move steps</text>
+        <text class="b6cS" x="56" y="188">many sources, built-in connectors</text>
+        <text class="b6cS" x="56" y="205">little custom logic</text>
+        <text class="b6cV" x="56" y="236">a pipeline</text>
+
+        <text class="b6cL" x="331" y="170">Custom code on one event</text>
+        <text class="b6cS" x="331" y="188">short; HTTP answers in 230 s</text>
+        <text class="b6cS" x="331" y="205">a request, a timer, a new file</text>
+        <text class="b6cV" x="331" y="236">a Function</text>
+
+        <text class="b6cL" x="606" y="170">Long or heavy work</text>
+        <text class="b6cL" x="606" y="188">hours of transformation</text>
+        <text class="b6cL" x="606" y="205">orchestrate, run it elsewhere</text>
+        <text class="b6cL" x="606" y="236">neither alone</text>
+
+        <text class="b6cN" x="30" y="276">A constructed decision sketch; the 230-second limit is from Azure Functions hosting options.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the yellow branch is the trap: long work stuffed into either tool alone is where most rewrites start</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Pick by the shape of the work<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p><strong>Many copy or move steps with connectors: a pipeline.</strong> If the job is mostly "take this from there and put it here", across several sources, on a schedule or a window, with little logic of your own, a pipeline gives you the connectors, the triggers from Part 1, and one place to see every run. Writing that as code means writing your own retries and your own run history.</p>
+        <p><strong>Custom code on an event, short: a Function.</strong> If the job is a small piece of your own logic that must run when something happens, a request, a timer, a file landing in <code>raw</code>, a Function is the lighter tool. Keep it short: an HTTP function has 230 seconds to answer, and a function that only reacts and hands off stays easy to reason about.</p>
+        <p><strong>Long or heavy work: neither alone.</strong> Hours of transformation do not belong inside a Copy activity's neighbour or a Function's body. Use the pipeline, or a Function, to start and watch the work, and run it on compute built for it, a Spark notebook in the Fabric lakehouse from session 5 for example. Mixing is normal: a pipeline can call a Function as one of its activities, and a Function can start a pipeline. The point is to know which tool owns which part.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Who pays: a pipeline on a capacity versus a Function plan<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The billing models are different in kind, and that changes what "cheap" means. A Fabric pipeline's operations are background work on the Fabric capacity Brackenmoor already runs, <code>bm-fabric-f64</code>, so they share it with every lakehouse load and report, and Fabric smooths background work over 24 hours. A heavy pipeline does not send its own invoice; it spends capacity the rest of the organisation is also using, which is why session 8's capacity bench exists (<a href="b8-the-rbac-and-capacity-bench.html#bench">the capacity bench</a>). A Function on Flex Consumption is billed per execution and per memory while it runs, plus any always-ready instances you choose to keep warm.</p>
+        <p>These pages quote no Data Factory or Functions prices: the source map holds only the Fabric capacity price, and leader session 6 covers how a bill is built (<a href="a6-the-bill-behind-every-choice.html">The bill behind every choice</a>). The habit to take away is to ask, for every new job, which meter it lands on, and who else reads that meter.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The Function that became a pipeline.</strong> A team started with one Function that copied a nightly extract into the lake. Then a second source arrived, then a third, then a retry for the one that failed on Mondays, then a "only if yesterday's file arrived" check. A year in, the Function was four hundred lines of hand-built orchestration that only one engineer understood, with no run history beyond log searches. They rebuilt it as a pipeline of Copy activities on a tumbling window trigger and kept one small Function for the single step that really was custom code. The story is constructed; the signal to watch for is the second connector you write by hand.</p>
+    </div>
+  </section>
+
+  <section class="section" id="demo-1">
+    <div class="section-kicker">
+      <span class="klabel">Build-along</span>
+      <h2>A Function App, called on your laptop</h2>
+      <span class="tag demo">★ 22 min · everyone builds</span>
+    </div>
+    <p class="lede">Five steps: reuse the builder environment, write Brackenmoor's <code>function_app.py</code> in two parts, then run a small script that loads it, lists its three triggers and calls the HTTP function directly. One honest note before you start: the normal way to run Functions locally is Core Tools and <code>func start</code>, and on the build machine Core Tools 4 did not install. Its npm install script failed on Node 22.6 with <code>ERR_REQUIRE_ESM</code>. So the real run below uses only the <code>azure-functions</code> Python package, version 1.26.0, and calls the function the way the host would; <code>func start</code> and a Fabric pipeline are shown afterwards, labelled.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 304" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The real run of b6_run_locally.py. A request built in Python, GET /api/ingest-status with day 2026-11-05, goes to the user function ingest_status. It returns status 200 application/json with day 2026-11-05, container raw, and path appointments/year=2026/month=11/day=05/. Below, get_functions found three functions: ingest_status with HttpTrigger, nightly_copy with TimerTrigger, on_new_file with BlobTrigger. A side note says func start was not run because Core Tools 4 did not install on Node 22.6, npm failing with ERR_REQUIRE_ESM, so a direct call stands in for the host.">
+        <defs>
+          <filter id="b6dSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="79" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b6dHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="b6dAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b6dH { font: 800 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b6dL { font: 600 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b6dS { font: 400 11px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+          .b6dW { font: 800 12px Inter, "Segoe UI", sans-serif; fill: #FFFFFF; }
+          .b6dN { font: 400 12px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="b6dH" x="30" y="26">WHAT b6_run_locally.py SENT AND GOT BACK (REAL RUN)</text>
+
+        <g filter="url(#b6dSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="30" y="50" width="240" height="74" rx="8" transform="rotate(-1 150 87)" fill="#FFFFFF"/>
+          <path d="M274 87 L304 87" marker-end="url(#b6dAr)"/>
+          <rect x="310" y="60" width="170" height="54" rx="8" transform="rotate(0.8 395 87)" fill="#003E73" stroke="#003E73"/>
+          <path d="M484 87 L514 87" marker-end="url(#b6dAr)"/>
+          <rect x="520" y="40" width="330" height="122" rx="8" transform="rotate(-0.6 685 101)" fill="#FFB900"/>
+          <rect x="30" y="180" width="450" height="92" rx="8" transform="rotate(0.4 255 226)" fill="#E5FAFF"/>
+          <rect x="520" y="180" width="330" height="92" rx="8" transform="rotate(-0.4 685 226)" fill="#FFFFFF"/>
+        </g>
+
+        <text class="b6dL" x="44" y="72">HttpRequest, built in Python</text>
+        <text class="b6dS" x="44" y="92">GET .../api/ingest-status</text>
+        <text class="b6dS" x="44" y="110">params day=2026-11-05</text>
+
+        <text class="b6dW" x="326" y="84">ingest_status</text>
+        <text class="b6dW" x="326" y="102">user function</text>
+
+        <text class="b6dL" x="536" y="64">status 200 application/json</text>
+        <text class="b6dL" x="536" y="86">day: 2026-11-05</text>
+        <text class="b6dL" x="536" y="106">container: raw</text>
+        <text class="b6dL" x="536" y="126">path: appointments/year=2026/</text>
+        <text class="b6dL" x="536" y="146">month=11/day=05/</text>
+
+        <text class="b6dL" x="44" y="202">get_functions() found three</text>
+        <text class="b6dS" x="44" y="222">ingest_status  trigger=HttpTrigger</text>
+        <text class="b6dS" x="44" y="240">nightly_copy  trigger=TimerTrigger</text>
+        <text class="b6dS" x="44" y="258">on_new_file  trigger=BlobTrigger</text>
+
+        <text class="b6dL" x="536" y="202">Not run here: func start</text>
+        <text class="b6dS" x="536" y="222">Core Tools 4 did not install on Node 22.6</text>
+        <text class="b6dS" x="536" y="240">npm install failed: ERR_REQUIRE_ESM</text>
+        <text class="b6dS" x="536" y="258">a direct call stands in for the host</text>
+
+        <text class="b6dN" x="30" y="294">Every value in the boxes is the real output of b6_run_locally.py, azure-functions 1.26.0.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the yellow box is the function's whole answer: the partition path a downstream copy would read</figcaption>
+    </figure>
+
+    <div class="steps">
+      <div class="step">
+        <p><strong>Reuse the builder environment from session 1.</strong> If you built it in <a href="b1-adls-gen2-layout-and-parquet.html">builder session 1</a>, activate it and you already have <code>azure-functions</code>. If not, this is the one package tonight needs. Make a folder <code>b6_function</code> next to where you will run the script.</p>
+        <div class="prompt-box good"><span class="label">★ Step 1 · setup (verified 7 December 2026, Python 3.11)</span>python -m venv .venv &amp;&amp; . .venv/bin/activate
+pip install azure-functions==1.26.0
+mkdir b6_function</div>
+      </div>
+      <div class="step">
+        <p><strong>Write the HTTP function.</strong> Save steps 2 and 3 as one file, <code>b6_function/function_app.py</code>. The <code>app</code> object is the Function App; <code>@app.route</code> makes <code>ingest_status</code> answer at <code>/api/ingest-status</code>. It returns the hive-style path for a day in <code>raw</code>, the layout from builder session 1. <code>AuthLevel.FUNCTION</code> means a deployed copy needs a function key on the call.</p>
+        <div class="prompt-box good"><span class="label">★ Step 2 · b6_function/function_app.py, part 1 of 2</span># Builder session 6: a Python v2 Function App for Brackenmoor ingest (decorators in function_app.py).
+import json, logging
+import azure.functions as func
+
+app = func.FunctionApp()
+
+@app.route(route="ingest-status", auth_level=func.AuthLevel.FUNCTION)
+def ingest_status(req: func.HttpRequest) -&gt; func.HttpResponse:
+    day = req.params.get("day", "2026-11-03")
+    body = {"day": day, "container": "raw", "path": f"appointments/year={day[:4]}/month={day[5:7]}/day={day[8:]}/"}
+    return func.HttpResponse(json.dumps(body), mimetype="application/json", status_code=200)</div>
+      </div>
+      <div class="step">
+        <p><strong>Add the timer and the blob trigger.</strong> The schedule is six-field NCRONTAB, seconds first, so <code>"0 30 1 * * *"</code> is 01:30:00 daily. The blob trigger watches <code>raw/appointments/</code> through the storage account named by the <code>AzureWebJobsStorage</code> setting. Both bodies only log; in a real app the timer would start the copy and the blob trigger would hand the file on.</p>
+        <div class="prompt-box good"><span class="label">★ Step 3 · b6_function/function_app.py, part 2 of 2</span>
+@app.schedule(schedule="0 30 1 * * *", arg_name="timer", run_on_startup=False)
+def nightly_copy(timer: func.TimerRequest) -&gt; None:
+    logging.info("nightly copy of the appointments extract starts at 01:30")
+
+@app.blob_trigger(arg_name="blob", path="raw/appointments/{name}", connection="AzureWebJobsStorage")
+def on_new_file(blob: func.InputStream) -&gt; None:
+    logging.info("new file %s, %d bytes", blob.name, blob.length)</div>
+      </div>
+      <div class="step">
+        <p><strong>Load the app and call the HTTP function directly.</strong> Save this as <code>b6_run_locally.py</code>, beside the <code>b6_function</code> folder. It imports your <code>function_app</code>, asks the SDK for the functions it registered and their trigger types, then builds an <code>HttpRequest</code> by hand and passes it to <code>ingest_status</code>, exactly the object the host would pass. Note the comment: <code>get_functions()</code> is called once, because the SDK validates names on every call.</p>
+        <div class="prompt-box good"><span class="label">★ Step 4 · b6_run_locally.py</span># Builder session 6: without Core Tools, load function_app.py and call the HTTP function directly.
+# Needs: pip install azure-functions==1.26.0   (Core Tools "func start" is the full local host)
+import sys, json
+sys.path.insert(0, "b6_function")
+import azure.functions as func
+import function_app
+
+fns = function_app.app.get_functions()   # call once: the SDK validates names on every call
+for f in fns:
+    trig = f.get_trigger()
+    print(f"{f.get_function_name():14s} trigger={type(trig).__name__}")
+handler = next(f for f in fns if f.get_function_name() == "ingest_status").get_user_function()
+req = func.HttpRequest(method="GET", url="http://localhost:7071/api/ingest-status", params={"day": "2026-11-05"}, body=b"")
+resp = handler(req)
+print("status", resp.status_code, resp.mimetype)
+print(json.loads(resp.get_body()))</div>
+      </div>
+      <div class="step">
+        <p><strong>Run it and compare with this real output.</strong> Three functions, each with the trigger type its decorator declared, then the HTTP call: status 200, JSON, and the partition path for 5 November 2026. The timer and the blob trigger are registered but not fired; nothing here waits for 01:30 or watches a storage account. That is the host's job.</p>
+        <div class="prompt-box good"><span class="label">★ Step 5 · python b6_run_locally.py (real output)</span>ingest_status  trigger=HttpTrigger
+nightly_copy   trigger=TimerTrigger
+on_new_file    trigger=BlobTrigger
+status 200 application/json
+{'day': '2026-11-05', 'container': 'raw', 'path': 'appointments/year=2026/month=11/day=05/'}</div>
+      </div>
+    </div>
+
+    <div class="callout tip">
+      <p><strong>With Core Tools (optional).</strong> Shown, not run here: on a machine where Core Tools 4 installs, <code>func start</code> runs the real local host, which fires the timer on schedule and serves the HTTP function on port 7071. The timer and blob triggers need a storage connection in <code>AzureWebJobsStorage</code>; pairing it with Azurite from session 1 (<code>UseDevelopmentStorage=true</code>) is the commonly reported setup, pieced together from two Microsoft pages rather than stated in one sentence, so check it on your machine.</p>
+    </div>
+    <div class="prompt-box good"><span class="label">★ Shown, expected, your numbers will differ · create and start a v2 project with Core Tools</span># a fresh project, then copy your function_app.py into it
+func init MyProjFolder --worker-runtime python --model V2
+cd MyProjFolder
+func start</div>
+    <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · the shape of what func start prints</span>The host starts, reports its version and the Python worker, then lists the functions it found in function_app.py: ingest_status, nightly_copy and on_new_file, each with its trigger type. Next to ingest_status it prints a local URL of the form http://localhost:7071/api/ingest-status. Versions, timestamps and log lines depend on your machine; nothing above was captured from a real run on this page.</div>
+
+    <div class="prompt-box good"><span class="label">★ Shown, needs the Fabric trial · the same nightly copy as a Fabric pipeline</span>In the Fabric workspace clinic-ops (constructed), with the trial from session 5:
+1. New item &gt; Pipeline, name it nightly-appointments-copy.
+2. Add a Copy activity. Source: the appointments extract. Destination: the lakehouse from session 5.
+3. Add a schedule for 01:30 daily, the same time as the nightly_copy timer.
+4. Save and run it once by hand.</div>
+    <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · the shape of the result</span>The pipeline's run history shows one run of nightly-appointments-copy with a status, a start time and a duration, and the Copy activity inside it with rows or bytes read and written. Your values depend on the extract and the capacity; none are invented here. The run's compute is background work on the trial capacity.</div>
+
+    <div class="prompt-box bad"><span class="label">✗ The HTTP function that does the whole job before answering</span>@app.route(route="reconcile-month")
+def reconcile(req):
+    for f in every_file_this_month():      # may run far past 230 seconds
+        totals.add(read_and_sum(f))
+    return func.HttpResponse(json.dumps(totals))</div>
+  </section>
+
+  <section class="section" id="exercise">
+    <div class="section-kicker">
+      <span class="klabel">Homework</span>
+      <h2>Before session 7</h2>
+      <span class="tag exercise">30 min</span>
+    </div>
+    <ol>
+      <li><strong>Call it with a different day.</strong> Change <code>"2026-11-05"</code> in step 4 to the last day of a month, then call it with no <code>day</code> parameter at all. Which default does <code>ingest_status</code> fall back to, and what would you validate before trusting a caller's date?</li>
+      <li><strong>Add a fourth function with a blueprint.</strong> Move <code>on_new_file</code> into a file made with <code>func.Blueprint()</code>, register it with <code>app.register_functions(bp)</code>, and rerun step 4. Do you still see three functions with the same triggers?</li>
+      <li><strong>Choose for three Brackenmoor jobs.</strong> For each, write "pipeline", "Function" or "neither alone", with one sentence of why: copy billing, lab-result and appointment extracts nightly from three systems; send a message when a file lands in <code>phi</code>; rebuild six months of curated tables after a schema change. For the <code>phi</code> case, note what the message must never contain, since that container holds sensitive patient data.</li>
+      <li><strong>Pick a trigger type.</strong> Finance wants every hour of November loaded exactly once, including the hours a source was down. Which of the three Data Factory trigger types fits, and which property of it makes the difference?</li>
+    </ol>
+  </section>
+
+  <section class="section" id="quiz">
+    <div class="section-kicker">
+      <span class="klabel">Check yourself</span>
+      <h2>Three questions</h2>
+    </div>
+    <p>Clear all three and builder session 6 gets stamped in your passport.</p>
+
+    <div class="quiz-q" data-answer="2">
+      <p class="qtext">1 · Which are Azure Data Factory's three trigger types?</p>
+      <button class="qopt" type="button">A · HTTP, timer and blob</button>
+      <button class="qopt" type="button">B · Manual, nightly and weekly</button>
+      <button class="qopt" type="button">C · Schedule, tumbling window and event-based (storage or custom event)</button>
+      <button class="qopt" type="button">D · Copy, data flow and control</button>
+      <p class="qwhy">Pipeline execution and triggers names "three types of triggers": schedule, tumbling window, which retains state and can backfill, and event-based. HTTP, timer and blob are Functions triggers; copy, data flow and control are kinds of activity.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="1">
+      <p class="qtext">2 · Brackenmoor needs a new serverless Python Function App. Which hosting plan does Microsoft recommend?</p>
+      <button class="qopt" type="button">A · The Consumption plan</button>
+      <button class="qopt" type="button">B · The Flex Consumption plan</button>
+      <button class="qopt" type="button">C · A Windows Dedicated plan</button>
+      <button class="qopt" type="button">D · Any plan, they are equivalent</button>
+      <p class="qwhy">Hosting options says the Consumption plan "is a legacy hosting plan. For new serverless function apps, use the Flex Consumption plan." Python runs on Linux only, so a Windows plan is out too.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="3">
+      <p class="qtext">3 · How long does an HTTP-triggered Azure Function have to respond?</p>
+      <button class="qopt" type="button">A · 5 minutes</button>
+      <button class="qopt" type="button">B · 30 minutes</button>
+      <button class="qopt" type="button">C · No limit on Flex Consumption</button>
+      <button class="qopt" type="button">D · 230 seconds, whatever the plan</button>
+      <p class="qwhy">The 5 and 30 minutes are default execution timeouts on different plans, and Flex has no fixed maximum for execution. The HTTP response limit is separate: 230 seconds. Longer work should answer early and continue elsewhere.</p>
+    </div>
+
+    <p class="quiz-score"></p>
+  </section>
+
+  <section class="section" id="official">
+    <div class="section-kicker">
+      <span class="klabel">Sources covered</span>
+      <h2>What this session teaches, and where it came from</h2>
+    </div>
+    <div class="covered">
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Pipelines, activities, datasets, linked services, data flows, integration runtimes; Fabric Data Factory as the next generation</span><span class="note">Azure Data Factory introduction, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Schedule, tumbling window and event-based triggers; state, backfill, concurrency 1 to 50</span><span class="note">Pipeline execution and triggers, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Python v2 decorators, function_app.py, blueprints, NCRONTAB schedules, local URL shape</span><span class="note">Azure Functions Python developer reference, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">func init for Python v2, func start, Core Tools v4 and the func v5 preview</span><span class="note">Run functions locally, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Flex Consumption recommended, Consumption legacy, timeouts, 230-second HTTP limit, Flex billing</span><span class="note">Azure Functions hosting options, Microsoft Learn, read 7 December 2026; the Linux Consumption date inconsistency is taught as found</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Fabric pipeline operations as background work, smoothed over 24 hours</span><span class="note">Fabric operations; Understand capacity throttling and smoothing, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">The build-along output (direct call of the HTTP function)</span><span class="note">Real run, azure-functions 1.26.0; Core Tools 4 did not install (Node 22.6, ERR_REQUIRE_ESM)</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">func start and a Fabric pipeline Copy activity</span><span class="note">Shown, expected shape only; not run here</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">AzureWebJobsStorage paired with Azurite</span><span class="note">Reported, combined from two Microsoft pages, not one verbatim sentence</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">Brackenmoor Clinics, its nightly copy and the three stories</span><span class="note">Constructed</span></div>
+    </div>
+    <p class="mono" style="margin-top:14px">Every fact on this page, and its verification tier, is recorded in the course's source map.</p>
+  </section>
+
+  <section class="cheat" id="cheatsheet">
+    <h3>Builder session 6 cheat sheet <span>· pin this</span></h3>
+    <div class="grid-2">
+      <div class="cheat-item"><b>Seven nouns</b><span>Pipeline, activity, dataset, linked service, data flow, integration runtime, trigger.</span></div>
+      <div class="cheat-item"><b>Triggers</b><span>Schedule; tumbling window, which keeps state and backfills; event-based, storage or custom.</span></div>
+      <div class="cheat-item"><b>Fabric</b><span>Data Factory in Fabric is "the next generation". Pipeline runs are background work on a capacity.</span></div>
+      <div class="cheat-item"><b>Python v2</b><span>One <code>function_app.py</code>, a decorator per function. <code>func init MyProjFolder --worker-runtime python --model V2</code>, then <code>func start</code>.</span></div>
+      <div class="cheat-item"><b>Plans</b><span>Flex Consumption for new apps; Consumption is legacy. Python is Linux only. HTTP answers within 230 seconds.</span></div>
+      <div class="cheat-item"><b>Choose</b><span>Many copy steps: pipeline. Short custom code on an event: Function. Long work: neither alone.</span></div>
+    </div>
+  </section>
+
+  <div class="callout next">
+    <span class="nx-pill">Next session</span>
+    <p>Brackenmoor's AI team wants clinic-letter summaries, and the data team has to make that safe. Builder session 7 opens Microsoft Foundry (formerly Azure AI Foundry) as a data team sees it: where <code>bm-aoai</code> and its <code>letters-gpt</code> deployment sit, which deployment type keeps data in which geography, and which role lets <code>mi-letters</code> call the model without a key.</p>
+  </div>
+
+  <footer class="pagefoot">
+    <span>Builder session 6 of 8 · learn-azure-with-phoebe · by Phoebe Fu &nbsp;·&nbsp; 📚 <a href="https://phoebefu6.github.io/learn-with-phoebe/">Learn with Phoebe ↗</a></span>
+    <span><a href="b5-a-fabric-lakehouse-in-the-trial.html">← Prev: A Fabric lakehouse in the trial</a> &nbsp;·&nbsp; <a href="b7-microsoft-foundry-for-data-teams.html">Next: Microsoft Foundry for data teams →</a></span>
+  </footer>
+
+</main>
+
+<script src="../assets/app.js?v=3"></script>
+</body>
+</html>

@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- social:start -->
+<meta name="description" content="Builder session 2 of 8. Read Azure built-in role JSON line by line, follow the evaluation order as code, write a custom role, and run a real RBAC resolver on your laptop with the real output of every step.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Learn with Phoebe">
+<meta property="og:title" content="RBAC as Azure evaluates it - learn azure with phoebe">
+<meta property="og:description" content="Builder session 2 of 8. Four lists in every role, a deny that wins before any role is read, and a custom role you can test without a subscription.">
+<meta property="og:url" content="https://phoebefu6.github.io/learn-azure-with-phoebe/courses/b2-rbac-as-azure-evaluates-it.html">
+<meta property="og:image" content="https://phoebefu6.github.io/learn-azure-with-phoebe/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="RBAC as Azure evaluates it - learn azure with phoebe">
+<meta name="twitter:description" content="Builder session 2 of 8. Role JSON, deny assignments, the evaluation order and a custom role, run against a real resolver.">
+<meta name="twitter:image" content="https://phoebefu6.github.io/learn-azure-with-phoebe/assets/og-cover.png">
+<!-- social:end -->
+<title>Builder session 2 · RBAC as Azure evaluates it - learn azure with phoebe</title>
+<link rel="stylesheet" href="../assets/style.css?v=6">
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="wrap">
+    <span class="crumb"><a href="../index.html">learn-azure-with-phoebe</a> / Builder session 2 of 8</span>
+    <button class="btn" id="toggle-all" type="button">Expand all</button>
+    <button class="btn primary" id="zoom-toggle" type="button">Projector zoom: off</button>
+  </div>
+</div>
+
+<header class="masthead">
+  <div class="wrap">
+    <div class="eyebrow">Learn Azure with Phoebe · Builder track · Session 2 of 8</div>
+    <h1>RBAC as Azure <span class="accent">evaluates it</span></h1>
+    <p class="sub">Most access bugs on Azure are not mysteries. They are a role read too quickly: a Contributor who expects to read a blob, a NotActions line mistaken for a deny, a custom role assigned one level too high. Tonight you read built-in roles the way Azure Resource Manager reads them, four lists and two planes, follow the evaluation order step by step until a deny assignment stops a delete cold, and then write a custom role of your own. The build-along runs the same resolver the RBAC bench uses, on your laptop, with no subscription needed.</p>
+    <div class="chip-row">
+      <span class="chip level">🟢 Foundations</span>
+      <span class="chip audience">Data engineers, analytics engineers, builders</span>
+      <span class="chip audience">Laptop + Azure free account</span>
+      <span class="chip time">45 min</span>
+    </div>
+    <div class="agenda">
+      <span class="a1" style="flex:1">0-3 · Welcome</span>
+      <span class="a2" style="flex:4">3-18 · Role JSON, the order, custom roles</span>
+      <span class="a3" style="flex:5">18-40 · Build-along: ask the resolver</span>
+      <span class="a4" style="flex:1">40-45 · Q&amp;A</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="section" id="intro">
+    <div class="section-kicker">
+      <span class="klabel">Part 0</span>
+      <h2>Where we start</h2>
+    </div>
+    <p class="lede">Builder session 1 left you with a lake: <code>bmlakeprod</code>, with containers <code>raw</code>, <code>curated</code> and <code>phi</code>, inside <code>rg-lake</code> in the subscription <code>bm-data-prod</code>. Brackenmoor Clinics is constructed, but its access questions are the ones every data team meets. Who may read <code>raw</code>? Why can a platform admin with Contributor at a management group not read a single blob in <code>phi</code> when signed in through Microsoft Entra ID (formerly Azure Active Directory)? What stops the data engineer from deleting the whole account? A role assignment is three things, Microsoft's RBAC overview says: a security principal, a role definition and a scope. Tonight is about the middle one, and about the order in which Azure puts all three together.</p>
+
+    <div class="legend">
+      <span class="pill">🎫 Clear all three quiz questions to stamp your passport</span>
+      <span class="pill">Live = presented in the 45 minutes</span>
+      <span class="pill">Self-study = the full depth, after class</span>
+      <span class="pill">★ Build-along = you make the artifact</span>
+    </div>
+
+    <div class="callout win">
+      <p><strong>★ What you walk out with tonight.</strong> The habit of reading any role as four lists before you trust its name, the evaluation order written down as code you have run, and a custom role, Brackenmoor Lake Auditor, that the resolver grants exactly one thing: reading blobs. In the real run it answers allow for lena reading <code>raw</code>, and not-granted for writing there or listing the account keys.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-1">
+    <div class="section-kicker">
+      <span class="klabel">Part 1 · covers reading a built-in role definition line by line</span>
+      <h2>Four lists, and only two of them grant anything</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">Every Azure role definition, built-in or custom, carries the same four lists. Actions and NotActions describe the control plane: managing resources through Azure Resource Manager. DataActions and NotDataActions describe the data plane: the blobs, secrets and model calls inside them. The two Not lists never grant and never deny. They only subtract from their partner list in the same role. Put Storage Blob Data Reader next to Contributor and the surprise is plain to see.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 340" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two built-in role definitions drawn as their four lists. Storage Blob Data Reader: Actions has 2 entries, containers read and generateUserDelegationKey action; NotActions none; DataActions has 1 entry, containers blobs read; NotDataActions none. Contributor: Actions is a single star, minus NotActions with 11 entries including Authorization star Delete and star Write and elevateAccess, giving everything except those 11 patterns on the control plane. Contributor's DataActions is empty, highlighted, so it never grants blob read through Entra ID.">
+        <defs>
+          <filter id="b2aSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="13" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b2aHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="b2aAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b2aH { font: 800 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b2aL { font: 600 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b2aS { font: 400 11px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+          .b2aV { font: 800 18px Inter, "Segoe UI", sans-serif; fill: #003E73; }
+          .b2aA { font: 700 11px Inter, "Segoe UI", sans-serif; fill: #003E73; }
+          .b2aN { font: 400 12px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="b2aH" x="30" y="26">TWO BUILT-IN ROLES AS AZURE READS THEM: FOUR LISTS EACH, TWO PLANES</text>
+
+        <g filter="url(#b2aSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="30" y="44" width="390" height="256" rx="10" transform="rotate(-0.4 225 172)" fill="#FFFFFF"/>
+          <rect x="450" y="44" width="400" height="256" rx="10" transform="rotate(0.4 650 172)" fill="#EFF6FC"/>
+          <rect x="46" y="96" width="358" height="58" rx="6" transform="rotate(-0.6 225 125)" fill="#FFFFFF"/>
+          <rect x="46" y="162" width="358" height="30" rx="6" transform="rotate(0.5 225 177)" fill="#FFFFFF"/>
+          <rect x="46" y="200" width="358" height="46" rx="6" transform="rotate(-0.5 225 223)" fill="#50E6FF"/>
+          <rect x="46" y="254" width="358" height="30" rx="6" transform="rotate(0.4 225 269)" fill="#FFFFFF"/>
+          <rect x="466" y="96" width="80" height="58" rx="6" transform="rotate(-1.5 506 125)" fill="url(#b2aHc)"/>
+          <rect x="576" y="96" width="258" height="58" rx="6" transform="rotate(1 705 125)" fill="#FFFFFF"/>
+          <path d="M650 158 L650 176" marker-end="url(#b2aAr)"/>
+          <rect x="466" y="180" width="368" height="40" rx="6" transform="rotate(-0.4 650 200)" fill="#FFFFFF"/>
+          <rect x="466" y="236" width="368" height="50" rx="6" transform="rotate(0.6 650 261)" fill="#FFB900"/>
+        </g>
+
+        <text class="b2aL" x="46" y="66">Storage Blob Data Reader</text>
+        <text class="b2aS" x="46" y="84">built-in · 2a2b9908-6ea1-4ae2-8e65-a410df84e7d1</text>
+        <text class="b2aL" x="58" y="114">Actions, 2 (control plane)</text>
+        <text class="b2aS" x="58" y="132">.../blobServices/containers/read</text>
+        <text class="b2aS" x="58" y="148">.../blobServices/generateUserDelegationKey/action</text>
+        <text class="b2aS" x="58" y="182">NotActions: none</text>
+        <text class="b2aL" x="58" y="218">DataActions, 1 (data plane)</text>
+        <text class="b2aL" x="58" y="236">.../containers/blobs/read</text>
+        <text class="b2aS" x="58" y="274">NotDataActions: none</text>
+
+        <text class="b2aL" x="466" y="66">Contributor</text>
+        <text class="b2aS" x="466" y="84">built-in · b24988ac-6180-42a0-ab88-20f7382dd24c</text>
+        <text class="b2aA" x="478" y="114">Actions</text>
+        <text class="b2aV" x="500" y="142">*</text>
+        <text class="b2aV" x="556" y="132">-</text>
+        <text class="b2aL" x="588" y="114">NotActions, 11 entries</text>
+        <text class="b2aS" x="588" y="132">Authorization/*/Delete, /*/Write</text>
+        <text class="b2aS" x="588" y="148">elevateAccess and 8 more</text>
+        <text class="b2aL" x="478" y="205">= every control action except those 11 patterns</text>
+        <text class="b2aL" x="478" y="256">DataActions: none</text>
+        <text class="b2aL" x="478" y="274">so it never grants blobs/read through Entra ID</text>
+
+        <text class="b2aN" x="30" y="324">Role JSON verbatim from Azure built-in roles (updated 2026-11-26), Microsoft Learn, read 7 December 2026.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the yellow box is the whole surprise: a role that can manage almost everything holds no data action at all</figcaption>
+    </figure>
+
+    <details class="card" open>
+      <summary><span class="mode live">Live</span>Four lists, two planes<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Read a role from the inside out. Actions lists the control-plane operations it allows, NotActions lists the ones carved back out of that, and the same pair repeats for the data plane as DataActions and NotDataActions. Understand Azure role definitions gives the arithmetic in two lines: Actions minus NotActions is the effective management permission, DataActions minus NotDataActions is the effective data permission. And it is firm about what the Not lists are: "NotActions is not a deny rule - it is simply a convenient way to create a set of allowed actions". Another role you hold can still grant what one role's NotActions removed.</p>
+        <p>Now read Contributor from the built-in roles reference, the page updated 2026-11-26. Actions is a single <code>*</code>. NotActions has 11 entries on the live page: <code>Microsoft.Authorization/*/Delete</code> and <code>Microsoft.Authorization/*/Write</code>, so it cannot hand out roles, then <code>elevateAccess/Action</code>, the Blueprint, Gallery-share and Purview consent entries, <code>deploymentStacks/manageDenySetting/action</code>, and the two subscription cancel and enable actions. If you have seen an 8-entry Contributor before, that is the example on the role definitions page, an older copy; the built-in page is the one to quote. Then look at DataActions: empty. Contributor can manage <code>bmlakeprod</code> in almost every way and still holds no data action on its blobs.</p>
+        <p>Microsoft's RBAC overview says the same thing as a rule: control plane access "is not inherited to your data plane" when the container's authentication method is Microsoft Entra ID. Its own example has an Owner of a subscription who "cannot read the blobs inside a container", with one qualifier worth reading twice: without the account keys. Contributor's <code>*</code> includes <code>listKeys/action</code>, which is why the key path is a separate thing to lock down, and why session 3 moves Brackenmoor to identities instead of keys.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Wildcards and case<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Entries in all four lists are patterns, and <code>*</code> is a wildcard. The ten built-in roles in the bench's role file show the range: Owner's Actions is <code>*</code>, everything; Reader's is <code>*/read</code>, every read on every provider; User Access Administrator adds <code>Microsoft.Authorization/*</code> and <code>Microsoft.Support/*</code> to <code>*/read</code>; Storage Blob Data Owner uses <code>Microsoft.Storage/storageAccounts/blobServices/containers/blobs/*</code> as its one DataAction. A wildcard can sit in the middle too: Contributor's <code>Microsoft.Authorization/*/Delete</code> covers role assignments, role definitions and anything else under that provider ending in delete.</p>
+        <p>Notice the casing. Contributor writes <code>Delete</code> and <code>Write</code> with capitals, while the operations themselves, and the deny assignment in Part 2, are lowercase (<code>*/delete</code>). The bench resolver matches patterns case-insensitively, so <code>Microsoft.Authorization/*/Delete</code> still subtracts <code>Microsoft.Authorization/roleAssignments/delete</code>; a hand-rolled checker that compares strings exactly would quietly grant it. The ten roles on file, copied verbatim on 7 December 2026, are Owner, Contributor, Reader, User Access Administrator, Storage Blob Data Reader, Storage Blob Data Contributor, Storage Blob Data Owner, Key Vault Secrets User, Cognitive Services OpenAI User and Cognitive Services OpenAI Contributor. Open <code>materials/roles-2026-12-07.json</code> and read one you have assigned at work, list by list.</p>
+        <div class="prompt-box good"><span class="label">★ Verbatim · Storage Blob Data Reader from roles-2026-12-07.json</span>"Storage Blob Data Reader": {
+ "id": "2a2b9908-6ea1-4ae2-8e65-a410df84e7d1",
+ "page": "https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles/storage",
+ "actions": [
+  "Microsoft.Storage/storageAccounts/blobServices/containers/read",
+  "Microsoft.Storage/storageAccounts/blobServices/generateUserDelegationKey/action"
+ ],
+ "notActions": [],
+ "dataActions": [
+  "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read"
+ ],
+ "notDataActions": []
+}</div>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The analyst with Contributor who still could not read the file.</strong> An analyst is given Contributor on the lake's resource group "so she is not blocked". She can see the storage account, open its settings, even resize things she should not. Then she opens a Parquet file in the portal with her own sign-in and gets an authorization error. The ticket goes to the platform team as "Azure is broken". It is not: Contributor has no DataActions, and the fix is a small data role at the right container, not a bigger role at a higher scope. The story is a constructed composite; the four-list reading takes thirty seconds and would have closed the ticket at once.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-2">
+    <div class="section-kicker">
+      <span class="klabel">Part 2 · covers the evaluation order as code</span>
+      <h2>Deny first, then the union, then the subtraction</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">Azure does not weigh roles against each other. It runs a fixed sequence. The token carries the caller's groups, transitively. Azure Resource Manager "retrieves all the role assignments and deny assignments" that apply to the scope. "If a deny assignment applies, access is blocked", and nothing else is read. Otherwise the roles are unioned, and one of them has to cover the operation after its own subtraction. Conditions come last. Watch jonah try to delete the lake.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 372" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Left: the scope chain from Tenant root group through management group data, subscription bm-data-prod and rg-lake down to storage account bmlakeprod. platform-admins hold Contributor at management group data, data-eng holds Contributor at rg-lake, and the deny assignment lake-guard sits on bmlakeprod with star slash delete, excluding platform-admins, DoNotApplyToChildScopes on. Right: the five evaluation steps for jonah deleting bmlakeprod. Step 1 token: jonah plus data-eng. Step 2 deny assignments: lake-guard matches and jonah is not excluded, so the request is denied. Steps 3 to 5 are never reached.">
+        <defs>
+          <filter id="b2bSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="29" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b2bHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="b2bAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b2bH { font: 800 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b2bL { font: 600 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b2bS { font: 400 11px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+          .b2bA { font: 700 11px Inter, "Segoe UI", sans-serif; fill: #003E73; }
+          .b2bN { font: 400 12px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="b2bH" x="30" y="26">JONAH DELETES BMLAKEPROD: THE RESOLVER STOPS AT THE DENY STEP</text>
+        <text class="b2bA" x="30" y="52">scope chain, root to resource</text>
+        <text class="b2bA" x="520" y="52">evaluation order</text>
+
+        <g filter="url(#b2bSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="30" y="62" width="220" height="34" rx="6" transform="rotate(-0.8 140 79)" fill="#FFFFFF"/>
+          <rect x="30" y="108" width="220" height="34" rx="6" transform="rotate(0.6 140 125)" fill="#EFF6FC"/>
+          <rect x="30" y="154" width="220" height="34" rx="6" transform="rotate(-0.5 140 171)" fill="#FFFFFF"/>
+          <rect x="30" y="200" width="220" height="34" rx="6" transform="rotate(0.7 140 217)" fill="#EFF6FC"/>
+          <rect x="30" y="246" width="220" height="34" rx="6" transform="rotate(-0.6 140 263)" fill="url(#b2bHc)"/>
+          <path d="M140 97 L140 106" marker-end="url(#b2bAr)"/>
+          <path d="M140 143 L140 152" marker-end="url(#b2bAr)"/>
+          <path d="M140 189 L140 198" marker-end="url(#b2bAr)"/>
+          <path d="M140 235 L140 244" marker-end="url(#b2bAr)"/>
+          <rect x="262" y="246" width="220" height="34" rx="6" transform="rotate(1.2 372 263)" fill="#FFB900"/>
+          <path d="M486 258 L514 162" marker-end="url(#b2bAr)"/>
+          <rect x="520" y="62" width="330" height="40" rx="6" transform="rotate(-0.5 685 82)" fill="#FFFFFF"/>
+          <path d="M685 104 L685 116" marker-end="url(#b2bAr)"/>
+          <rect x="520" y="120" width="330" height="74" rx="6" transform="rotate(0.6 685 157)" fill="#FFB900"/>
+          <rect x="520" y="208" width="330" height="34" rx="6" transform="rotate(-0.4 685 225)" fill="#FFFFFF"/>
+          <rect x="520" y="252" width="330" height="34" rx="6" transform="rotate(0.4 685 269)" fill="#FFFFFF"/>
+          <rect x="520" y="296" width="330" height="34" rx="6" transform="rotate(-0.3 685 313)" fill="#FFFFFF"/>
+        </g>
+
+        <text class="b2bL" x="44" y="84">Tenant root group</text>
+        <text class="b2bL" x="44" y="130">management group data</text>
+        <text class="b2bL" x="44" y="176">subscription bm-data-prod</text>
+        <text class="b2bL" x="44" y="222">rg-lake (prod)</text>
+        <text class="b2bL" x="44" y="268">storage account bmlakeprod</text>
+        <text class="b2bS" x="264" y="129">platform-admins: Contributor</text>
+        <text class="b2bS" x="264" y="221">data-eng: Contributor</text>
+        <text class="b2bL" x="274" y="268">deny lake-guard (denyDelete)</text>
+        <text class="b2bS" x="30" y="304">lake-guard: */delete, excludes platform-admins,</text>
+        <text class="b2bS" x="30" y="320">DoNotApplyToChildScopes on</text>
+
+        <text class="b2bL" x="534" y="87">1 · token: jonah, plus group data-eng</text>
+        <text class="b2bL" x="534" y="142">2 · deny assignments on the chain</text>
+        <text class="b2bL" x="534" y="160">lake-guard matches */delete and</text>
+        <text class="b2bL" x="534" y="178">jonah is not excluded: deny</text>
+        <text class="b2bS" x="534" y="229">3 · role assignments: never read</text>
+        <text class="b2bS" x="534" y="273">4 · Actions minus NotActions: never reached</text>
+        <text class="b2bS" x="534" y="317">5 · conditions: never reached</text>
+
+        <text class="b2bN" x="30" y="356">Contributor on rg-lake would allow the delete; the deny is checked first, so it never gets the chance.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the yellow is the deny assignment, and the trace shows why it wins: it is read before any role</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Deny first, then the union<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The RBAC overview describes the check as a numbered sequence. Read as code, it is four moves. First, collect who you are: the user plus every group they belong to, because "role assignments are transitive for groups". Second, walk the scope chain from the resource up to the Tenant root group and test every deny assignment on it; one match ends the evaluation with deny. Third, union every role assignment on that chain for you and your groups: "Azure RBAC is an additive model, so your effective permissions are the sum of your role assignments." Fourth, the operation is allowed only if one of those roles covers it after its own subtraction, Actions minus NotActions or DataActions minus NotDataActions, and its condition, if any, is true. If nothing covers it, the answer is not granted.</p>
+        <p>Not granted and deny are different answers, and the resolver keeps them apart. Not granted means no role said yes; a new assignment can fix it. Deny means something said no before any role was read; no assignment can fix it. For jonah, data-eng's Contributor at <code>rg-lake</code> covers <code>Microsoft.Storage/storageAccounts/delete</code>, but the request never reaches step three.</p>
+        <p>Where do deny assignments come from? List Azure deny assignments is plain: "Customer-managed deny assignments are currently in private preview"; in general availability, Azure creates and manages them, for example for deployment stacks and managed applications. So <code>lake-guard</code> is shaped like a deployment stack's <code>denyDelete</code> setting: Actions <code>*/delete</code>, All Principals, platform-admins in ExcludePrincipals, and DoNotApplyToChildScopes on, so it guards the account itself and not the containers under it. Deployment-stack deny settings "only applies to the control plane operations and not the data plane operations", which is why it carries no data action. Deployment stacks are usually written in Bicep; learn-terraform owns infrastructure as code (<a href="https://phoebefu6.github.io/learn-terraform-with-phoebe/">learn-terraform ↗</a>).</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>The three broken engines<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The best way to believe the order is to break it. The RBAC bench in builder session 8 runs 33 cases, each built from one documented rule, through the correct engine and three broken ones. The numbers below are the bench's canon; see them live on <a href="b8-the-rbac-and-capacity-bench.html#bench">the RBAC and capacity bench</a>.</p>
+        <p><strong>Correct engine: 33 of 33.</strong> <strong>Treat NotActions as a deny: 29 of 33</strong>, failing c07, c08, c18 and c28. Two of those are real grants it wrongly blocks: amara writing a role assignment through User Access Administrator, whose <code>Microsoft.Authorization/*</code> covers what her Contributor subtracted, and kofi reading stored completions through Cognitive Services OpenAI Contributor. The other two should be not granted, not denied. <strong>Ignore inheritance: 20 of 33</strong>, failing 13, every case decided by an assignment above the resource itself. <strong>Ignore deny assignments: 30 of 33</strong>, failing c05, c11 and c20, exactly the deletes the two deny assignments exist to stop. c05 is the figure above.</p>
+        <p>Each failure is a bug someone has shipped in a homemade access checker. If your team keeps a script that answers "can this person do that?", run it against these cases before you trust it.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The cleanup job that could not delete the lake.</strong> A data engineer writes a teardown script for a test environment, runs it with the wrong subscription selected, and watches it fail on the production storage account with an error naming a deny assignment. His team's Contributor role allowed the delete; a deployment stack's deny setting, put there months earlier by the platform team, did not. The story is a constructed composite. The lesson is the order: the deny was read first, so it did not matter how generous the roles were.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-3">
+    <div class="section-kicker">
+      <span class="klabel">Part 3 · covers custom roles</span>
+      <h2>A custom role is the same four lists, written by you</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">When no built-in role fits, you write one. A custom role is a JSON file with the same four lists, a name, a description and the scopes where it may be assigned. Azure evaluates it exactly like a built-in role, which means it is exactly as easy to get wrong. Brackenmoor's auditors need to read the lake and do nothing else, so the build-along writes Brackenmoor Lake Auditor and asks the resolver what it really allows.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 304" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Left: the constructed custom role Brackenmoor Lake Auditor with Actions storageAccounts read and containers read, DataActions containers blobs read, and empty NotActions and NotDataActions. Middle: it is assigned to lena at storage account bmlakeprod, and the containers inherit it. Right: three verdicts from the real run. Read a blob in raw: allow, by Brackenmoor Lake Auditor, highlighted. Write a blob in raw: not granted, no write data action. listKeys on bmlakeprod: not granted, not in Actions.">
+        <defs>
+          <filter id="b2cSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="37" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b2cHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="b2cAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b2cH { font: 800 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b2cL { font: 600 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b2cS { font: 400 11px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+          .b2cA { font: 700 11px Inter, "Segoe UI", sans-serif; fill: #003E73; }
+          .b2cN { font: 400 12px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="b2cH" x="30" y="26">BRACKENMOOR LAKE AUDITOR, GIVEN TO LENA AT BMLAKEPROD (REAL RUN)</text>
+
+        <g filter="url(#b2cSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="30" y="50" width="300" height="210" rx="10" transform="rotate(-0.5 180 155)" fill="#EFF6FC"/>
+          <path d="M334 155 L364 155" marker-end="url(#b2cAr)"/>
+          <rect x="370" y="110" width="180" height="90" rx="8" transform="rotate(1.5 460 155)" fill="#FFFFFF"/>
+          <path d="M554 140 L584 86" marker-end="url(#b2cAr)"/>
+          <path d="M554 155 L584 155" marker-end="url(#b2cAr)"/>
+          <path d="M554 170 L584 224" marker-end="url(#b2cAr)"/>
+          <rect x="590" y="55" width="260" height="50" rx="6" transform="rotate(-1 720 80)" fill="#FFB900"/>
+          <rect x="590" y="130" width="260" height="50" rx="6" transform="rotate(0.8 720 155)" fill="#FFFFFF"/>
+          <rect x="590" y="205" width="260" height="50" rx="6" transform="rotate(-0.7 720 230)" fill="#FFFFFF"/>
+        </g>
+
+        <text class="b2cH" x="46" y="72">Brackenmoor Lake Auditor</text>
+        <text class="b2cS" x="46" y="90">custom role, constructed</text>
+        <text class="b2cA" x="46" y="116">Actions</text>
+        <text class="b2cS" x="46" y="134">.../storageAccounts/read</text>
+        <text class="b2cS" x="46" y="150">.../blobServices/containers/read</text>
+        <text class="b2cA" x="46" y="176">DataActions</text>
+        <text class="b2cS" x="46" y="194">.../containers/blobs/read</text>
+        <text class="b2cL" x="46" y="220">NotActions, NotDataActions: none</text>
+        <text class="b2cS" x="46" y="240">no write, no delete, no listKeys</text>
+
+        <text class="b2cL" x="384" y="140">assigned to lena</text>
+        <text class="b2cS" x="384" y="160">scope: bmlakeprod</text>
+        <text class="b2cS" x="384" y="178">containers inherit it</text>
+
+        <text class="b2cL" x="604" y="76">read a blob in raw</text>
+        <text class="b2cL" x="604" y="94">allow, Brackenmoor Lake Auditor</text>
+        <text class="b2cL" x="604" y="151">write a blob in raw</text>
+        <text class="b2cS" x="604" y="169">not-granted: no write data action</text>
+        <text class="b2cL" x="604" y="226">listKeys on bmlakeprod</text>
+        <text class="b2cS" x="604" y="244">not-granted: not in Actions</text>
+
+        <text class="b2cN" x="30" y="288">Verdicts are the real output of b2_rbac.py; the role and the assignment are constructed for Brackenmoor.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - one data action, one yes; everything the role does not list comes back not granted</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>A custom role is a JSON file<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Brackenmoor Lake Auditor lists two Actions, <code>Microsoft.Storage/storageAccounts/read</code> so the auditor can see the account, and <code>.../blobServices/containers/read</code> so they can see the containers, plus one DataAction, <code>.../containers/blobs/read</code>. Both Not lists are empty. Compare it with Storage Blob Data Reader in Part 1 and it is nearly the same role; the difference is the account-level read, and the absence of <code>generateUserDelegationKey/action</code>, because an auditor reading through their own sign-in has no need to mint delegation keys.</p>
+        <p>The resolver's three answers in the figure follow from the four lists and nothing else. Read is in DataActions: allow. Write is not: not granted. <code>listKeys/action</code> is not in Actions: not granted, which is the point, because the keys would read everything without any role at all. Writing a role by subtraction from <code>*</code> would have been shorter and far riskier: every new action a resource provider ships would land in your role automatically.</p>
+        <p>Now the honest line. The figure assigns the role at <code>bmlakeprod</code>, and containers inherit it, so lena can read <code>phi</code> as well as <code>raw</code>. <code>phi</code> holds sensitive patient data. An auditor role that reaches it should be a decision someone made on purpose, not a side effect of picking the account as the scope. Assigning at the container is the smaller grant.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>AssignableScopes and the "over 100" built-ins first<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>A custom role definition carries one list the built-in ones do not need you to think about: AssignableScopes, the scopes where the role may be assigned at all. It is a fence around the definition, not a grant: listing <code>rg-lake</code> there does not give anyone anything until a role assignment names a principal and a scope inside it. Keep it as narrow as the role's purpose. A Lake Auditor role that is assignable across the whole <code>data</code> management group will, sooner or later, be assigned somewhere nobody intended.</p>
+        <p>Before you write one, search the built-ins. Azure roles, Microsoft Entra roles, and classic subscription administrator roles counts "over 100" built-in roles and names the fundamental ones: Owner, Contributor, Reader, Role Based Access Control Administrator and User Access Administrator. Microsoft keeps the built-ins current (the pages read here were updated 2026-11-26); a custom role is yours to maintain forever. Write one when the built-in is too wide for a sensitive scope, as with <code>phi</code>, and not because the search took longer than a JSON file would.</p>
+        <p>The ideas underneath, least privilege, role design, when attribute-based rules beat more roles, are the ground of learn-data-access-control (<a href="https://phoebefu6.github.io/learn-data-access-control-with-phoebe/">learn-data-access-control ↗</a>). These pages stay with how Azure implements them.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The read-only role that could read the keys.</strong> A team writes a "Lake Viewer" custom role by copying Contributor and adding a few NotActions for writes and deletes. It looks read-only in review. Months later someone notices that it still carries <code>listKeys/action</code> inside its <code>*</code>, so every viewer could fetch the account keys and read every container, patient data included. The story is a constructed composite; the fix is to build custom roles up from the actions they need, never down from <code>*</code>.</p>
+    </div>
+  </section>
+
+  <section class="section" id="demo-1">
+    <div class="section-kicker">
+      <span class="klabel">Build-along</span>
+      <h2>Ask the resolver, then write your own role</h2>
+      <span class="tag demo">★ 22 min · everyone builds</span>
+    </div>
+    <p class="lede">Five steps. Reuse the environment from builder session 1, then run one Python file in three parts. The script loads the bench's Python resolver, <code>rbac_eval.py</code>, with Brackenmoor's constructed fixture and Microsoft's role JSON, prints one built-in role as its four lists, asks three questions about amara and jonah, and finally injects a custom role and asks three more about lena. Nothing here talks to Azure, so nothing here needs a subscription. The output is pasted from a real run of exactly this code. The two steps that do need Azure, assigning a role and creating the custom one, follow as shown boxes.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 266" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A table of the first three verdicts from the real run. amara, BLOB_READ on container phi: not-granted, because no role she holds has a DataAction; highlighted. jonah, BLOB_WRITE on container raw: allow, by Storage Blob Data Contributor. jonah, SA_DELETE on storage account bmlakeprod: deny, by the stack lake-guard denyDelete.">
+        <defs>
+          <filter id="b2dSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="47" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b2dHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="b2dAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b2dH { font: 800 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b2dL { font: 600 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b2dS { font: 400 11px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+          .b2dB { font: 800 11px Inter, "Segoe UI", sans-serif; fill: #7A4F00; }
+          .b2dA { font: 700 11px Inter, "Segoe UI", sans-serif; fill: #003E73; }
+          .b2dN { font: 400 12px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="b2dH" x="30" y="26">THREE VERDICTS FROM b2_rbac.py (REAL RUN)</text>
+        <text class="b2dA" x="46" y="54">who</text>
+        <text class="b2dA" x="126" y="54">operation</text>
+        <text class="b2dA" x="256" y="54">scope</text>
+        <text class="b2dA" x="456" y="54">verdict</text>
+        <text class="b2dA" x="576" y="54">decided by</text>
+
+        <g filter="url(#b2dSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="30" y="66" width="820" height="40" rx="6" transform="rotate(-0.3 440 86)" fill="#FFB900"/>
+          <rect x="30" y="116" width="820" height="40" rx="6" transform="rotate(0.2 440 136)" fill="#FFFFFF"/>
+          <rect x="30" y="166" width="820" height="40" rx="6" transform="rotate(-0.2 440 186)" fill="#EFF6FC"/>
+        </g>
+
+        <text class="b2dL" x="46" y="91">amara</text>
+        <text class="b2dL" x="126" y="91">BLOB_READ</text>
+        <text class="b2dL" x="256" y="91">container phi</text>
+        <text class="b2dL" x="456" y="91">not-granted</text>
+        <text class="b2dL" x="576" y="91">no DataActions in any role held</text>
+
+        <text class="b2dL" x="46" y="141">jonah</text>
+        <text class="b2dL" x="126" y="141">BLOB_WRITE</text>
+        <text class="b2dL" x="256" y="141">container raw</text>
+        <text class="b2dL" x="456" y="141">allow</text>
+        <text class="b2dL" x="576" y="141">Storage Blob Data Contributor</text>
+
+        <text class="b2dL" x="46" y="191">jonah</text>
+        <text class="b2dL" x="126" y="191">SA_DELETE</text>
+        <text class="b2dL" x="256" y="191">storage account bmlakeprod</text>
+        <text class="b2dB" x="456" y="191">deny</text>
+        <text class="b2dL" x="576" y="191">stack lake-guard (denyDelete)</text>
+
+        <text class="b2dS" x="30" y="230">amara holds Contributor and User Access Administrator; jonah holds Contributor plus two data roles.</text>
+        <text class="b2dN" x="30" y="252">Rows are the first three verdict lines of the real output below; labels come from the fixture.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - three answers, three different steps of the order: no data action, a data role, a deny read first</figcaption>
+    </figure>
+
+    <div class="steps">
+      <div class="step">
+        <p><strong>Reuse the builder environment and fetch the materials folder.</strong> Activate the virtual environment from builder session 1. Nothing new to install: this script needs only the Python standard library plus three files from the repo's <code>materials/</code> folder, <code>rbac_eval.py</code>, <code>rbac-fixture.json</code> and <code>roles-2026-12-07.json</code>. Keep them together; the script takes that folder as its one argument.</p>
+        <div class="prompt-box good"><span class="label">★ Step 1 · setup (builder session 1's environment, Python 3.11)</span># in the folder you set up in builder session 1
+. .venv/bin/activate          # created there with: python -m venv .venv
+python --version              # the run below used Python 3.11.11
+
+# no pip install tonight: standard library only
+# put rbac_eval.py, rbac-fixture.json and roles-2026-12-07.json in ./materials</div>
+      </div>
+      <div class="step">
+        <p><strong>Load the resolver and print one role as Azure stores it.</strong> Save steps 2 to 4 as one file, <code>b2_rbac.py</code>. <code>R.load()</code> reads the constructed fixture and the verbatim role JSON; the loop prints Storage Blob Data Reader's four lists, the same ones you read in Part 1.</p>
+        <div class="prompt-box good"><span class="label">★ Step 2 · b2_rbac.py, part 1 of 3</span># Builder session 2: read a built-in role the way Azure does, then ask the bench's evaluator.
+# Needs: rbac_eval.py, rbac-fixture.json and roles-2026-12-07.json from the course repo's materials/ folder.
+# Usage: python b2_rbac.py &lt;folder holding those three files&gt;
+import sys, json, copy
+sys.path.insert(0, sys.argv[1] if len(sys.argv) &gt; 1 else ".")
+import rbac_eval as R
+
+E = R.load()
+role = E.ROLES["Storage Blob Data Reader"]
+print("Storage Blob Data Reader", role["id"])
+for k in ("actions", "notActions", "dataActions", "notDataActions"):
+    print(f"  {k:15s}", role[k])</div>
+      </div>
+      <div class="step">
+        <p><strong>Ask three questions in the documented order.</strong> <code>ask</code> looks an operation up by its key, then calls <code>evaluate</code>, which checks deny assignments up the scope chain, then unions role assignments for the principal and its groups, then subtracts. It prints the verdict and whatever decided it: a role for allow, a deny assignment's name for deny, nothing for not granted.</p>
+        <div class="prompt-box good"><span class="label">★ Step 3 · b2_rbac.py, part 2 of 3</span>def ask(who, key, scope, path=None, extra=None):
+    op = next(u for u in E.F["universe"] + E.F["cases"] if u["key"] == key)
+    r = E.evaluate({"principal": who, "op": op["op"], "plane": op["plane"], "scope": scope, "path": path}, extra)
+    print(f"{who:10s} {key:12s} on {E.NODES[scope]['label']:28s} -&gt; {r['verdict']:11s}", r.get("role", r.get("rule", "")))
+
+ask("amara", "BLOB_READ", "ct-phi")       # Contributor + User Access Administrator, no DataActions
+ask("jonah", "BLOB_WRITE", "ct-raw")      # Storage Blob Data Contributor on the container
+ask("jonah", "SA_DELETE", "st")           # deny assignment from a deployment stack</div>
+      </div>
+      <div class="step">
+        <p><strong>Write the custom role and assign it to lena.</strong> The custom role is a plain dictionary with the four lists, added to the resolver's role table; the assignment is passed as <code>extra</code>, so the fixture on disk is never changed. The browser bench in session 8 does not model custom roles; the Python twin evaluates them with the same code path as built-ins.</p>
+        <div class="prompt-box good"><span class="label">★ Step 4 · b2_rbac.py, part 3 of 3</span># a custom role: read the lake, never write it
+custom = {"actions": ["Microsoft.Storage/storageAccounts/read", "Microsoft.Storage/storageAccounts/blobServices/containers/read"],
+          "notActions": [], "dataActions": ["Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read"],
+          "notDataActions": []}
+E.ROLES["Brackenmoor Lake Auditor"] = custom
+grant = [{"id": "x1", "principal": "lena", "role": "Brackenmoor Lake Auditor", "scope": "st", "condition": None}]
+print("-- with the custom role at bmlakeprod --")
+ask("lena", "BLOB_READ", "ct-raw", extra=grant)
+ask("lena", "BLOB_WRITE", "ct-raw", extra=grant)
+ask("lena", "SA_LISTKEYS", "st", extra=grant)</div>
+      </div>
+      <div class="step">
+        <p><strong>Run it and compare with this real output.</strong> The first block is Storage Blob Data Reader exactly as the built-in roles page lists it. amara is not granted on <code>phi</code>: neither Contributor nor User Access Administrator has a DataAction. jonah's write is allowed by his data role on <code>raw</code>, and his delete of the account is denied by <code>lake-guard</code> before his Contributor is read. Then lena's custom role grants the read and nothing else. Your lines should match character for character.</p>
+        <div class="prompt-box good"><span class="label">★ Step 5 · python b2_rbac.py materials (real output)</span>Storage Blob Data Reader 2a2b9908-6ea1-4ae2-8e65-a410df84e7d1
+  actions         ['Microsoft.Storage/storageAccounts/blobServices/containers/read', 'Microsoft.Storage/storageAccounts/blobServices/generateUserDelegationKey/action']
+  notActions      []
+  dataActions     ['Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read']
+  notDataActions  []
+amara      BLOB_READ    on container phi                -&gt; not-granted
+jonah      BLOB_WRITE   on container raw                -&gt; allow       Storage Blob Data Contributor
+jonah      SA_DELETE    on storage account bmlakeprod   -&gt; deny        stack lake-guard (denyDelete)
+-- with the custom role at bmlakeprod --
+lena       BLOB_READ    on container raw                -&gt; allow       Brackenmoor Lake Auditor
+lena       BLOB_WRITE   on container raw                -&gt; not-granted
+lena       SA_LISTKEYS  on storage account bmlakeprod   -&gt; not-granted </div>
+      </div>
+    </div>
+
+    <div class="callout tip">
+      <p><strong>On a real subscription (optional).</strong> Shown, needs an Azure subscription: the same two moves against Azure itself. Assign the built-in data role to a user at the account, and create the custom role from a JSON file. Replace the placeholders with your own object id and subscription id, and assign at the narrowest scope that does the job.</p>
+    </div>
+    <div class="prompt-box good"><span class="label">★ Shown, needs an Azure subscription · assign Storage Blob Data Reader at bmlakeprod</span>az role assignment create --assignee &lt;object-id&gt; --role "Storage Blob Data Reader" --scope /subscriptions/&lt;sub-id&gt;/resourceGroups/rg-lake/providers/Microsoft.Storage/storageAccounts/bmlakeprod</div>
+    <div class="prompt-box good"><span class="label">★ Shown, needs an Azure subscription · lake-auditor.json, then create the role</span>{
+  "Name": "Brackenmoor Lake Auditor",
+  "IsCustom": true,
+  "Description": "Read the lake through Entra ID. No writes, no deletes, no keys.",
+  "Actions": [
+    "Microsoft.Storage/storageAccounts/read",
+    "Microsoft.Storage/storageAccounts/blobServices/containers/read"
+  ],
+  "NotActions": [],
+  "DataActions": [
+    "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read"
+  ],
+  "NotDataActions": [],
+  "AssignableScopes": [
+    "/subscriptions/&lt;sub-id&gt;/resourceGroups/rg-lake"
+  ]
+}
+
+az role definition create --role-definition lake-auditor.json</div>
+    <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · the shape of the replies</span>Assignment: a JSON document for the new role assignment. Look for a "principalId" matching your object id, a "roleDefinitionId" ending in the Storage Blob Data Reader id you printed in step 5, and a "scope" ending in storageAccounts/bmlakeprod (or your own account name).
+Role definition: a JSON document echoing your four lists and AssignableScopes, with "roleType" marking it as a custom role and a new id generated for your tenant. Ids, names and timestamps carry your own subscription.</div>
+
+    <div class="prompt-box bad"><span class="label">✗ The custom role that looks read-only and is not</span>"Actions": ["*"],
+"NotActions": ["*/write", "*/delete"]
+# still carries listKeys/action and every other action, and every new one a provider ships</div>
+  </section>
+
+  <section class="section" id="exercise">
+    <div class="section-kicker">
+      <span class="klabel">Homework</span>
+      <h2>Before session 3</h2>
+      <span class="tag exercise">30 min</span>
+    </div>
+    <ol>
+      <li><strong>Move the auditor down one level.</strong> Change the scope in step 4 from <code>st</code> to <code>ct-raw</code>, then add a fourth question: <code>ask("lena", "BLOB_READ", "ct-phi", extra=grant)</code>. Run it both ways and write one sentence on what moving the scope changed for patient data.</li>
+      <li><strong>Break the engine yourself.</strong> <code>E.evaluate</code> takes a third argument, <code>mode</code>. Ask for jonah deleting <code>st</code> (<code>Microsoft.Storage/storageAccounts/delete</code>, control plane) with <code>mode="ignore-deny"</code>, and for amara writing a role assignment at <code>rg-lake</code> (<code>Microsoft.Authorization/roleAssignments/write</code>, control plane) with <code>mode="notactions-deny"</code>. Explain each wrong answer using the order from Part 2.</li>
+      <li><strong>Read one role you hold at work.</strong> Find it in the built-in roles reference, write its four lists on paper, and mark which plane each one touches. Does it hold any DataAction you did not expect, or lack one you thought it had?</li>
+      <li><strong>Draft the Lake Auditor's AssignableScopes for Brackenmoor.</strong> One resource group, one subscription or the <code>data</code> management group? Write the choice and one line of reasoning, and name who should approve an assignment that reaches <code>phi</code>.</li>
+    </ol>
+  </section>
+
+  <section class="section" id="quiz">
+    <div class="section-kicker">
+      <span class="klabel">Check yourself</span>
+      <h2>Three questions</h2>
+    </div>
+    <p>Clear all three and builder session 2 gets stamped in your passport.</p>
+
+    <div class="quiz-q" data-answer="2">
+      <p class="qtext">1 · amara of platform-admins holds Contributor at the <code>data</code> management group and User Access Administrator on <code>bm-data-prod</code>. Why does the resolver answer not-granted when she reads a blob in <code>phi</code> through Entra ID?</p>
+      <button class="qopt" type="button">A · A deny assignment on phi blocks platform admins</button>
+      <button class="qopt" type="button">B · Roles at a management group are not inherited by containers</button>
+      <button class="qopt" type="button">C · Neither role has any DataActions, and control plane access is not inherited to the data plane</button>
+      <button class="qopt" type="button">D · User Access Administrator's NotActions remove blob read</button>
+      <p class="qwhy">Contributor's DataActions is empty and so is User Access Administrator's; even Owner has none. Reading a blob is a data action, so no role she holds covers it, and nothing said deny either: the answer is not granted.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="1">
+      <p class="qtext">2 · data-eng's Contributor on <code>rg-lake</code> covers <code>Microsoft.Storage/storageAccounts/delete</code>. Why is jonah's delete of <code>bmlakeprod</code> denied?</p>
+      <button class="qopt" type="button">A · Contributor's NotActions include storage account delete</button>
+      <button class="qopt" type="button">B · The lake-guard deny assignment on bmlakeprod matches */delete, jonah is not excluded, and deny assignments are checked before any role assignment</button>
+      <button class="qopt" type="button">C · Resource groups cannot pass permissions down to resources</button>
+      <button class="qopt" type="button">D · jonah also holds Storage Blob Data Reader, and the narrower role wins</button>
+      <p class="qwhy">"If a deny assignment applies, access is blocked." The resolver stops at step two; the union of roles is never read. platform-admins are in ExcludePrincipals, so the same delete is allowed for amara.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="3">
+      <p class="qtext">3 · A homemade checker treats NotActions as a deny. What does the bench show it breaks?</p>
+      <button class="qopt" type="button">A · Nothing; NotActions and deny assignments behave the same</button>
+      <button class="qopt" type="button">B · Every case on the bench, 0 of 33</button>
+      <button class="qopt" type="button">C · Only the cases with deny assignments, c05, c11 and c20</button>
+      <button class="qopt" type="button">D · 4 of 33 cases: it blocks grants another role really makes, like amara's role-assignment write through User Access Administrator, and turns not granted into deny</button>
+      <p class="qwhy">The broken engine scores 29 of 33, failing c07, c08, c18 and c28. "NotActions is not a deny rule": it only subtracts inside one role, and the union of roles still applies.</p>
+    </div>
+
+    <p class="quiz-score"></p>
+  </section>
+
+  <section class="section" id="official">
+    <div class="section-kicker">
+      <span class="klabel">Sources covered</span>
+      <h2>What this session teaches, and where it came from</h2>
+    </div>
+    <div class="covered">
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Built-in role JSON for ten roles; Contributor's 11 NotActions; "over 100" built-ins</span><span class="note">Azure built-in roles (privileged, general, storage, security, ai-machine-learning), updated 2026-11-26, Microsoft Learn, read 7 December 2026; Azure roles, Microsoft Entra roles, and classic subscription administrator roles, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Actions, NotActions, DataActions, NotDataActions; NotActions is not a deny</span><span class="note">Understand Azure role definitions, Microsoft Learn, read 7 December 2026; its 8-entry Contributor example is an older copy</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Deny assignments: private preview for customers, Azure-managed in GA, ExcludePrincipals, DoNotApplyToChildScopes</span><span class="note">List Azure deny assignments, Microsoft Learn, read 7 December 2026; deny settings from Create and deploy Azure deployment stacks in Bicep, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">The evaluation order, additive model, transitive groups, control plane not inherited to data plane</span><span class="note">What is Azure role-based access control (Azure RBAC)?, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">The build-along output</span><span class="note">Real run of b2_rbac.py against rbac_eval.py, Python 3.11.11, standard library only</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Broken-engine scores 33, 29, 20 and 30 of 33</span><span class="note">Bench canon, builder session 8, Python and browser agree</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">az role assignment create and az role definition create</span><span class="note">Shown, needs an Azure subscription; not run here</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">Brackenmoor Clinics, its fixture, Lake Auditor and the three stories</span><span class="note">Constructed</span></div>
+    </div>
+    <p class="mono" style="margin-top:14px">Every fact on this page, and its verification tier, is recorded in the course's source map.</p>
+  </section>
+
+  <section class="cheat" id="cheatsheet">
+    <h3>Builder session 2 cheat sheet <span>· pin this</span></h3>
+    <div class="grid-2">
+      <div class="cheat-item"><b>Four lists</b><span>Actions and NotActions for the control plane, DataActions and NotDataActions for the data plane.</span></div>
+      <div class="cheat-item"><b>The subtraction</b><span>Actions minus NotActions, inside one role. NotActions is never a deny; another role can still grant it.</span></div>
+      <div class="cheat-item"><b>The order</b><span>Token with groups, deny assignments up the chain, union of role assignments, subtraction, conditions.</span></div>
+      <div class="cheat-item"><b>Two answers</b><span>Not granted: no role said yes, an assignment can fix it. Deny: blocked before roles, none can.</span></div>
+      <div class="cheat-item"><b>Contributor and Owner</b><span>No DataActions. Managing an account is not reading its blobs, but <code>*</code> includes listKeys.</span></div>
+      <div class="cheat-item"><b>Custom roles</b><span>Build up from the actions needed, never down from <code>*</code>. Narrow AssignableScopes. Search the over 100 built-ins first.</span></div>
+    </div>
+  </section>
+
+  <div class="callout next">
+    <span class="nx-pill">Next session</span>
+    <p>The resolver answered for people. Builder session 3 asks the same questions for code: the ingest pipeline's <code>mi-ingest</code> and the letter app's <code>mi-letters</code>, managed identities with no password to leak, and the Key Vault <code>bm-kv</code> that holds whatever secrets remain.</p>
+  </div>
+
+  <footer class="pagefoot">
+    <span>Builder session 2 of 8 · learn-azure-with-phoebe · by Phoebe Fu &nbsp;·&nbsp; 📚 <a href="https://phoebefu6.github.io/learn-with-phoebe/">Learn with Phoebe ↗</a></span>
+    <span><a href="b1-adls-gen2-layout-and-parquet.html">← Prev: ADLS Gen2 layout and Parquet</a> &nbsp;·&nbsp; <a href="b3-managed-identities-and-key-vault.html">Next: Managed identities and Key Vault →</a></span>
+  </footer>
+
+</main>
+
+<script src="../assets/app.js?v=3"></script>
+</body>
+</html>

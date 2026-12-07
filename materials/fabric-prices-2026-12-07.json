@@ -1,0 +1,50 @@
+{
+ "_source": "Azure Retail Prices API, https://prices.azure.com/api/retail/prices?$filter=armSkuName eq 'Fabric_Capacity_CU_Hour' and armRegionName eq 'eastus' (no key). Retrieved 2026-12-07. Re-verify before delivery.",
+ "retrieved": "2026-12-07",
+ "region": "East US (eastus)",
+ "payg_usd_per_cu_hour": 0.18,
+ "_reading": "The Consumption item (0.18 USD, unit 1 Hour) carries armSkuName Fabric_Capacity_CU_Hour, the same meterId as the 'Fabric Capacity CU' reservation items. An F SKU's hourly price = SKU number x 0.18 (F64 = 11.52 USD/hour). The reservation items list 938 USD (1 Year) and 2814 USD (3 Years) with unit '1 Hour'; we read those as per CU for the term, which is a derived reading, not a quoted one.",
+ "items": [
+  {
+   "meterName": "Dataflows Standard Compute Capacity Usage CU",
+   "productName": "Fabric Capacity",
+   "skuName": "Dataflows Standard Compute Capacity Usage",
+   "armSkuName": "Fabric_Capacity_CU_Hour",
+   "armRegionName": "eastus",
+   "retailPrice": 0.18,
+   "unitOfMeasure": "1 Hour",
+   "type": "Consumption",
+   "effectiveStartDate": "2023-11-01T00:00:00Z",
+   "meterId": "0867799b-2b02-5540-87b4-35b5ce92bdbf",
+   "currencyCode": "USD"
+  },
+  {
+   "meterName": "Fabric Capacity CU",
+   "productName": "Fabric Capacity Reservation",
+   "skuName": "Fabric Capacity",
+   "armSkuName": "Fabric_Capacity_CU_Hour",
+   "armRegionName": "eastus",
+   "retailPrice": 938.0,
+   "unitOfMeasure": "1 Hour",
+   "type": "Reservation",
+   "effectiveStartDate": "2023-11-01T00:00:00Z",
+   "meterId": "0867799b-2b02-5540-87b4-35b5ce92bdbf",
+   "currencyCode": "USD",
+   "reservationTerm": "1 Year"
+  },
+  {
+   "meterName": "Fabric Capacity CU",
+   "productName": "Fabric Capacity Reservation",
+   "skuName": "Fabric Capacity",
+   "armSkuName": "Fabric_Capacity_CU_Hour",
+   "armRegionName": "eastus",
+   "retailPrice": 2814.0,
+   "unitOfMeasure": "1 Hour",
+   "type": "Reservation",
+   "effectiveStartDate": "2026-04-01T00:00:00Z",
+   "meterId": "0867799b-2b02-5540-87b4-35b5ce92bdbf",
+   "currencyCode": "USD",
+   "reservationTerm": "3 Years"
+  }
+ ]
+}

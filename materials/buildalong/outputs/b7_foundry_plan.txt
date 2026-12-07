@@ -1,0 +1,7 @@
+mi-letters  call chat completions: allow        list account keys: not-granted
+kofi        call chat completions: allow        list account keys: not-granted
+lena        call chat completions: not-granted  list account keys: not-granted
+amara       call chat completions: not-granted  list account keys: allow
+GlobalStandard    processing: any Azure region                         fits an EU-only rule: no
+DataZoneStandard  processing: inside the data zone (US, EU or APAC)    fits an EU-only rule: yes
+Standard          processing: within the chosen Azure geography        fits an EU-only rule: yes

@@ -1,0 +1,6 @@
+[('North Street', 9042, 16.9), ('Harbour Road', 4481, 16.6), ('Moorside', 2730, 16.4), ('Riverside', 2279, 16.6), ('Station Square', 1468, 14.5)]
+one document: {"id": "100000", "clinicId": "moorside", "clinicName": "Moorside", "patientRef": "P00502", "day": "2026-11-01", "slotMinutes": 20, "status": "attended"}
+documents 20000 total bytes 3067536
+/clinicId   partitions     5  largest 1,380,301 bytes  share of all data  45.0%
+/day        partitions    30  largest   108,890 bytes  share of all data   3.5%
+/patientRef partitions  7343  largest     1,533 bytes  share of all data   0.0%

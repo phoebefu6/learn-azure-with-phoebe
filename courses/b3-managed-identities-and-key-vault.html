@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- social:start -->
+<meta name="description" content="Builder session 3 of 8. Give a pipeline a managed identity instead of a key, watch DefaultAzureCredential walk its chain on a laptop with the real output, and keep Key Vault on Azure RBAC rather than access policies.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Learn with Phoebe">
+<meta property="og:title" content="Managed identities and Key Vault - learn azure with phoebe">
+<meta property="og:description" content="Builder session 3 of 8. No secrets in code: a managed identity asks Entra ID for a token, DefaultAzureCredential finds it, and Key Vault holds whatever secrets remain under Azure RBAC.">
+<meta property="og:url" content="https://phoebefu6.github.io/learn-azure-with-phoebe/courses/b3-managed-identities-and-key-vault.html">
+<meta property="og:image" content="https://phoebefu6.github.io/learn-azure-with-phoebe/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Managed identities and Key Vault - learn azure with phoebe">
+<meta name="twitter:description" content="Builder session 3 of 8. Managed identities, the DefaultAzureCredential chain walked for real, and Key Vault authorization with Azure RBAC.">
+<meta name="twitter:image" content="https://phoebefu6.github.io/learn-azure-with-phoebe/assets/og-cover.png">
+<!-- social:end -->
+<title>Builder session 3 · Managed identities and Key Vault - learn azure with phoebe</title>
+<link rel="stylesheet" href="../assets/style.css?v=6">
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="wrap">
+    <span class="crumb"><a href="../index.html">learn-azure-with-phoebe</a> / Builder session 3 of 8</span>
+    <button class="btn" id="toggle-all" type="button">Expand all</button>
+    <button class="btn primary" id="zoom-toggle" type="button">Projector zoom: off</button>
+  </div>
+</div>
+
+<header class="masthead">
+  <div class="wrap">
+    <div class="eyebrow">Learn Azure with Phoebe · Builder track · Session 3 of 8</div>
+    <h1>Managed identities and <span class="accent">Key Vault</span></h1>
+    <p class="sub">Session 2 decided what people may do. Tonight the same question is asked of code. A pipeline that reads <code>bmlakeprod</code> needs to prove who it is, and the worst way to do that is the most common one: a key pasted into a config file. Azure's answer has three pieces. A managed identity gives the code an identity with no secret to leak, <code>DefaultAzureCredential</code> finds that identity without the code knowing where it runs, and Key Vault holds the few secrets that cannot be removed, guarded by Azure RBAC. You will watch the credential chain walk every link on your own laptop, with nothing signed in, and see exactly what it tried.</p>
+    <div class="chip-row">
+      <span class="chip level">🟡 Core</span>
+      <span class="chip audience">Data engineers, analytics engineers, builders</span>
+      <span class="chip audience">Laptop + Azure free account</span>
+      <span class="chip time">45 min</span>
+    </div>
+    <div class="agenda">
+      <span class="a1" style="flex:1">0-3 · Welcome</span>
+      <span class="a2" style="flex:4">3-18 · Identity, the chain, the vault</span>
+      <span class="a3" style="flex:5">18-40 · Build-along: walk the chain for real</span>
+      <span class="a4" style="flex:1">40-45 · Q&amp;A</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="section" id="intro">
+    <div class="section-kicker">
+      <span class="klabel">Part 0</span>
+      <h2>Where we start</h2>
+    </div>
+    <p class="lede">Brackenmoor Clinics, the constructed outpatient network these pages follow, has two pieces of code that touch data. The ingest pipeline signs in as <code>mi-ingest</code>, a user-assigned managed identity shared by several jobs, and writes into <code>bmlakeprod</code>. The letter-summary app signs in as <code>mi-letters</code>, a system-assigned identity that lives and dies with the app. One secret still exists that no managed identity can replace: the API key for an outside lab-results feed, which goes in the Key Vault <code>bm-kv</code>. Tonight is about getting from "a key in a file" to that picture, and about the Python class that makes the same code work on your laptop and in Azure.</p>
+
+    <div class="legend">
+      <span class="pill">🎫 Clear all three quiz questions to stamp your passport</span>
+      <span class="pill">Live = presented in the 45 minutes</span>
+      <span class="pill">Self-study = the full depth, after class</span>
+      <span class="pill">★ Build-along = you make the artifact</span>
+    </div>
+
+    <div class="callout win">
+      <p><strong>★ What you walk out with tonight.</strong> A script, <code>b3_identity.py</code>, that makes <code>DefaultAzureCredential</code> show its working: on the real run it tried 8 credentials with managed identity excluded, and 6 with <code>AZURE_TOKEN_CREDENTIALS=dev</code>, and every one failed because nothing was signed in. You also leave with the two Azure commands that finish the job on a subscription, granting <code>mi-ingest</code> the Key Vault Secrets User role and reading a secret from <code>bm-kv</code>, and a clear reason never to create a vault with access policies.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-1">
+    <div class="section-kicker">
+      <span class="klabel">Part 1 · covers no secrets in code: managed identity to storage and Key Vault</span>
+      <h2>The identity is the credential</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">A connection string with an account key is a password for the whole storage account, and it ends up wherever the code goes: in git, in a notebook, in a chat message asking why the job failed. A managed identity removes the thing that leaks. The code asks Microsoft Entra ID (formerly Azure Active Directory) for a token, Azure vouches for the resource the code runs on, and the token, not a key, is what reaches the lake.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 336" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two ways for the constructed ingest pipeline to reach bmlakeprod. On the left, the wrong way: settings.json holds AccountKey for the storage account, and that key goes straight to bmlakeprod; the key lives in git, notebooks and chat, rotating it breaks every copy, and whoever holds it can use it. On the right: mi-ingest, a user-assigned managed identity, asks Entra ID, which issues an access token for storage; the token reaches bmlakeprod. The code holds no secret.">
+        <defs>
+          <filter id="b3aSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="13" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b3aHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="b3aAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b3aH { font: 800 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b3aL { font: 600 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b3aS { font: 400 11px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+          .b3aW { font: 800 12px Inter, "Segoe UI", sans-serif; fill: #FFFFFF; }
+          .b3aA { font: 700 11px Inter, "Segoe UI", sans-serif; fill: #003E73; }
+          .b3aN { font: 400 12px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="b3aH" x="30" y="26">HOW THE INGEST PIPELINE PROVES WHO IT IS TO BMLAKEPROD</text>
+
+        <g filter="url(#b3aSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="30" y="44" width="330" height="260" rx="10" transform="rotate(-0.4 195 174)" fill="#FEF2F2" stroke="#991B1B"/>
+          <rect x="380" y="44" width="470" height="260" rx="10" transform="rotate(0.3 615 174)" fill="#EFF6FC"/>
+          <rect x="50" y="96" width="160" height="64" rx="8" transform="rotate(-1.5 130 128)" fill="#FFFFFF"/>
+          <rect x="240" y="104" width="104" height="48" rx="8" transform="rotate(1.2 292 128)" fill="url(#b3aHc)"/>
+          <path d="M213 128 L234 128" marker-end="url(#b3aAr)"/>
+          <rect x="400" y="96" width="124" height="56" rx="8" transform="rotate(-1.4 462 124)" fill="#FFFFFF"/>
+          <rect x="562" y="96" width="124" height="56" rx="8" transform="rotate(0.8 624 124)" fill="#003E73" stroke="#003E73"/>
+          <rect x="562" y="178" width="124" height="50" rx="8" transform="rotate(-1.6 624 203)" fill="#FFB900"/>
+          <rect x="722" y="178" width="112" height="50" rx="8" transform="rotate(1.1 778 203)" fill="url(#b3aHc)"/>
+          <path d="M527 124 L556 124" marker-end="url(#b3aAr)"/>
+          <path d="M624 155 L624 172" marker-end="url(#b3aAr)"/>
+          <path d="M689 203 L716 203" marker-end="url(#b3aAr)"/>
+        </g>
+
+        <text class="b3aL" x="46" y="68">The wrong way: a key in a config file</text>
+        <text class="b3aL" x="62" y="120">settings.json</text>
+        <text class="b3aS" x="62" y="138">AccountKey=(the key)</text>
+        <text class="b3aL" x="252" y="132">bmlakeprod</text>
+        <text class="b3aS" x="46" y="200">the key travels with the code: git,</text>
+        <text class="b3aS" x="46" y="216">notebooks, a chat asking for help</text>
+        <text class="b3aS" x="46" y="240">rotate it and every copy breaks</text>
+        <text class="b3aS" x="46" y="264">whoever holds the key can use it,</text>
+        <text class="b3aS" x="46" y="280">from anywhere, as the account</text>
+
+        <text class="b3aL" x="396" y="68">The managed identity way: no secret in the code</text>
+        <text class="b3aL" x="412" y="120">mi-ingest</text>
+        <text class="b3aS" x="412" y="138">user-assigned</text>
+        <text class="b3aW" x="576" y="120">Entra ID</text>
+        <text class="b3aW" x="576" y="138">token issuer</text>
+        <text class="b3aL" x="576" y="200">access token</text>
+        <text class="b3aL" x="576" y="216">for storage</text>
+        <text class="b3aL" x="734" y="207">bmlakeprod</text>
+        <text class="b3aL" x="400" y="190">the code holds</text>
+        <text class="b3aL" x="400" y="206">no secret</text>
+        <text class="b3aA" x="396" y="256">1 mi-ingest asks Entra ID; Azure vouches for the resource it runs on</text>
+        <text class="b3aA" x="396" y="274">2 Entra ID returns a token scoped to storage</text>
+        <text class="b3aA" x="396" y="292">3 the token, not a key, reaches the lake; RBAC decides the rest</text>
+
+        <text class="b3aN" x="30" y="326">Names constructed for Brackenmoor; identity facts: Managed identities for Azure resources, Microsoft Learn.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the yellow token is the only credential that moves, and nobody ever typed it into a file</figcaption>
+    </figure>
+
+    <details class="card" open>
+      <summary><span class="mode live">Live</span>The identity is the credential<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>A managed identity is a security principal like a person or a group: Microsoft's RBAC overview lists the four kinds as "user, group, service principal, or managed identity". The difference is that nobody holds a password for it. Code running on a resource with the identity attached asks Entra ID for a token, and Azure answers because it knows which resource is asking. There is nothing to paste, rotate or leak, and Managed identities for Azure resources says they come "at no extra cost".</p>
+        <p>There are two kinds, and the difference is lifecycle. A system-assigned identity has a "Shared life cycle... When the parent resource is deleted, the managed identity is deleted as well." A user-assigned identity has an "Independent life cycle. Must be explicitly deleted", and "Can be shared" across several resources. The same page calls user-assigned identities "the recommended managed identity type for Microsoft services".</p>
+        <p>Once the token arrives, nothing new happens: <code>bmlakeprod</code> checks it exactly the way session 2 evaluated a person, role assignment by role assignment (<a href="b2-rbac-as-azure-evaluates-it.html">RBAC as Azure evaluates it</a>). The identity proves who; the role decides what.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>System or user-assigned for a pipeline<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Brackenmoor uses one of each, and the choice follows the lifecycle rule above. <code>mi-ingest</code> is user-assigned because several ingest jobs share it, and its role assignments must survive a job being torn down and rebuilt. If it were system-assigned to one job, rebuilding that job would delete the identity and every role it held, and the next run would fail with a permission error that looks like nobody changed anything.</p>
+        <p><code>mi-letters</code> is system-assigned to the letter-summary app, which is a pilot. When the pilot ends and the app is deleted, its identity and its access go with it, so nothing is left holding a role on <code>bm-aoai</code> by accident. The price of the user-assigned kind is ownership: something that outlives the resources using it needs a named owner who deletes it, which is the column leader session 2 asked you to fill in.</p>
+        <p>A rule of thumb that falls out of the page, not a Microsoft rule: shared, long-lived workloads get user-assigned; one app, one lifecycle gets system-assigned.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The connection string that went public with the repo.</strong> A data engineer kept the storage account key in a <code>settings.json</code> beside the ingest script, meaning to clean it up later. The repo was later opened to a partner team, and the key went with its history. Rotating it fixed the exposure and broke four other jobs that had copied the same string. The story is a constructed composite; the fix it points to is the right-hand side of the figure, where there is no string to copy.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-2">
+    <div class="section-kicker">
+      <span class="klabel">Part 2 · covers DefaultAzureCredential</span>
+      <h2>One class, ten ways to sign in</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">The code on the right of the figure needs to work in two places: on your laptop, where you are signed in to the Azure CLI, and in Azure, where a managed identity is attached. <code>DefaultAzureCredential</code> handles both by trying a fixed list of credentials in order and using the first one that returns a token. That is convenient on day one and a source of surprises later, which is why Microsoft also tells you how to shorten the list and when to stop using it.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 404" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The DefaultAzureCredential chain for Python as a ladder of ten rungs, tried top to bottom: 1 Environment, 2 Workload Identity, 3 Managed Identity, 4 Shared Token Cache, 5 Visual Studio Code, 6 Azure CLI, 7 Azure PowerShell, 8 Azure Developer CLI, 9 Interactive browser, off by default, 10 Broker. In Azure-hosted code with a managed identity, rungs 1 and 2 are unavailable, rung 3 returns a token and the chain stops, so rungs 4 to 10 never run. A side panel explains AZURE_TOKEN_CREDENTIALS: dev keeps developer tools only, and this page's run tried 4, 5, 6, 7, 8 and 10; prod keeps deployed-service credentials.">
+        <defs>
+          <filter id="b3bSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="29" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b3bHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="b3bAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b3bH { font: 800 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b3bL { font: 600 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b3bS { font: 400 11px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+          .b3bB { font: 800 11px Inter, "Segoe UI", sans-serif; fill: #7A4F00; }
+          .b3bA { font: 700 11px Inter, "Segoe UI", sans-serif; fill: #003E73; }
+          .b3bN { font: 400 12px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="b3bH" x="30" y="26">DEFAULTAZURECREDENTIAL IN AZURE-HOSTED CODE WITH A MANAGED IDENTITY: FIRST SUCCESS WINS</text>
+
+        <g filter="url(#b3bSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M42 56 L42 140" marker-end="url(#b3bAr)"/>
+          <rect x="60" y="52" width="300" height="26" rx="5" transform="rotate(-0.6 210 65)" fill="#FFFFFF"/>
+          <rect x="60" y="84" width="300" height="26" rx="5" transform="rotate(0.5 210 97)" fill="#FFFFFF"/>
+          <rect x="60" y="116" width="300" height="26" rx="5" transform="rotate(-0.4 210 129)" fill="#FFB900"/>
+          <rect x="60" y="148" width="300" height="26" rx="5" transform="rotate(0.4 210 161)" fill="#EFF6FC" stroke="#C8C6C4"/>
+          <rect x="60" y="180" width="300" height="26" rx="5" transform="rotate(-0.3 210 193)" fill="#EFF6FC" stroke="#C8C6C4"/>
+          <rect x="60" y="212" width="300" height="26" rx="5" transform="rotate(0.5 210 225)" fill="#EFF6FC" stroke="#C8C6C4"/>
+          <rect x="60" y="244" width="300" height="26" rx="5" transform="rotate(-0.5 210 257)" fill="#EFF6FC" stroke="#C8C6C4"/>
+          <rect x="60" y="276" width="300" height="26" rx="5" transform="rotate(0.3 210 289)" fill="#EFF6FC" stroke="#C8C6C4"/>
+          <rect x="60" y="308" width="300" height="26" rx="5" transform="rotate(-0.4 210 321)" fill="#EDEBE9" stroke="#C8C6C4"/>
+          <rect x="60" y="340" width="300" height="26" rx="5" transform="rotate(0.6 210 353)" fill="#EFF6FC" stroke="#C8C6C4"/>
+          <path d="M372 150 L380 150 L380 364 L372 364"/>
+          <rect x="600" y="52" width="250" height="130" rx="8" transform="rotate(0.8 725 117)" fill="#E5FAFF"/>
+        </g>
+
+        <text class="b3bL" x="72" y="70">1 · Environment</text>
+        <text class="b3bL" x="72" y="102">2 · Workload Identity</text>
+        <text class="b3bL" x="72" y="134">3 · Managed Identity</text>
+        <text class="b3bS" x="72" y="166">4 · Shared Token Cache</text>
+        <text class="b3bS" x="72" y="198">5 · Visual Studio Code</text>
+        <text class="b3bS" x="72" y="230">6 · Azure CLI</text>
+        <text class="b3bS" x="72" y="262">7 · Azure PowerShell</text>
+        <text class="b3bS" x="72" y="294">8 · Azure Developer CLI</text>
+        <text class="b3bS" x="72" y="326">9 · Interactive browser, off by default</text>
+        <text class="b3bS" x="72" y="358">10 · Broker</text>
+
+        <text class="b3bS" x="376" y="70">unavailable here, try the next</text>
+        <text class="b3bS" x="376" y="102">unavailable here, try the next</text>
+        <text class="b3bB" x="376" y="134">returns a token: chain stops</text>
+        <text class="b3bS" x="392" y="254">4 to 10 never run</text>
+        <text class="b3bS" x="392" y="270">once 3 answers</text>
+
+        <text class="b3bH" x="614" y="76">AZURE_TOKEN_CREDENTIALS</text>
+        <text class="b3bS" x="614" y="94">azure-identity 1.23.0 or later</text>
+        <text class="b3bL" x="614" y="116">dev: developer tools only</text>
+        <text class="b3bS" x="614" y="132">this page's run tried 4, 5, 6, 7, 8, 10</text>
+        <text class="b3bL" x="614" y="154">prod: deployed-service ones</text>
+        <text class="b3bS" x="614" y="170">unset: the whole ladder</text>
+
+        <text class="b3bN" x="30" y="392">Order: Credential chains in the Azure Identity library for Python. The page lists rung 4 as Windows only.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - in Azure the yellow rung answers and the chain stops there; on a laptop it is usually rung 6, the Azure CLI</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>The chain, and the env var that shortens it<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Credential chains in the Azure Identity library for Python gives the order: Environment, Workload Identity, Managed Identity, Shared Token Cache, Visual Studio Code, Azure CLI, Azure PowerShell, Azure Developer CLI, Interactive browser (off by default), and Broker. Each one either returns a token or reports that it is unavailable, and the chain moves on. The first token wins and nothing after it runs.</p>
+        <p>Read that order with Brackenmoor in mind. In Azure, the ingest job has no service principal in its environment variables and no workload identity, so rung 3, Managed Identity, answers as <code>mi-ingest</code>. On jonah's laptop there is no managed identity, so the chain keeps falling until it reaches his Azure CLI sign-in at rung 6, and the same code runs as jonah. That is the whole trick, and also the whole risk: which identity you get depends on what the machine happens to have.</p>
+        <p>Since azure-identity 1.23.0, the environment variable <code>AZURE_TOKEN_CREDENTIALS</code> cuts the ladder. Set to <code>dev</code>, it skips the deployed-service credentials and keeps only developer tools; set to <code>prod</code>, it skips the developer tools. From 1.24.0 it can also name a single credential. The build-along runs the chain both ways and prints what was tried.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Replace it once deployed<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The same page is direct about production: once deployed, "replace DefaultAzureCredential with a specific TokenCredential implementation, such as ManagedIdentityCredential." It gives three reasons, debugging, performance and unpredictable behavior, and all three come from the ladder. When something fails, the error lists every rung it tried, which is noise. Every unavailable rung before the right one costs time at startup. And if a machine grows a credential you did not expect, an environment variable left over from a test, the chain quietly picks it and the job runs as someone else.</p>
+        <p>For <code>mi-ingest</code> that means <code>ManagedIdentityCredential</code> in the deployed job, and <code>DefaultAzureCredential</code>, or <code>AZURE_TOKEN_CREDENTIALS=dev</code>, only on laptops. The pinned version in these pages, 1.27.1, supports both the environment variable and the single-credential form.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The job that ran as the engineer.</strong> An ingest job worked perfectly in testing and failed with a permission error the week it moved to a shared build machine. Nothing in the code had changed. On the engineer's laptop the chain had found his Azure CLI sign-in, which carried his own roles on the lake; on the build machine it found a different credential with fewer. The story is a constructed composite; the habit it teaches is to name the credential in deployed code, so that "who did this run as" has one answer.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-3">
+    <div class="section-kicker">
+      <span class="klabel">Part 3 · covers Key Vault authorization</span>
+      <h2>Who may read a secret, and who may hand out that right</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">Some secrets survive every effort to remove them. Brackenmoor's lab-results feed is run by an outside company that issues an API key, and no managed identity can stand in for it. That key goes in <code>bm-kv</code>. Key Vault overview is clear about the split: "Authentication is done via Microsoft Entra ID. Authorization may be done via Azure role-based access control (Azure RBAC) or Key Vault access policy." The second half of that sentence is where the risk lives.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 326" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two authorization models for the constructed vault bm-kv. Left, Azure RBAC, recommended and the default for new vaults from API version 2026-02-01: amara, an Owner or User Access Administrator, creates a role assignment giving mi-ingest Key Vault Secrets User at bm-kv, and getSecret is allowed on the data plane only; a Contributor on bm-kv cannot grant this role. Right, access policies, a legacy authorization system: a Contributor holding vaults/write writes an access policy for itself, highlighted, and the secrets become readable, self-granted, which Microsoft describes as can grant themselves data plane access.">
+        <defs>
+          <filter id="b3cSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="37" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b3cHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="b3cAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b3cH { font: 800 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b3cL { font: 600 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b3cS { font: 400 11px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+          .b3cA { font: 700 11px Inter, "Segoe UI", sans-serif; fill: #003E73; }
+          .b3cN { font: 400 12px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="b3cH" x="30" y="26">TWO WAYS TO DECIDE WHO MAY READ THE SECRETS IN BM-KV</text>
+
+        <g filter="url(#b3cSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="30" y="44" width="400" height="250" rx="10" transform="rotate(-0.4 230 169)" fill="#EFF6FC"/>
+          <rect x="450" y="44" width="400" height="250" rx="10" transform="rotate(0.4 650 169)" fill="#FFFFFF"/>
+          <rect x="50" y="118" width="160" height="62" rx="8" transform="rotate(-1.4 130 149)" fill="#FFFFFF"/>
+          <rect x="250" y="118" width="160" height="62" rx="8" transform="rotate(1 330 149)" fill="#FFFFFF"/>
+          <rect x="250" y="212" width="160" height="50" rx="8" transform="rotate(-1.2 330 237)" fill="#E5FAFF"/>
+          <path d="M213 149 L244 149" marker-end="url(#b3cAr)"/>
+          <path d="M330 183 L330 206" marker-end="url(#b3cAr)"/>
+          <rect x="470" y="118" width="160" height="62" rx="8" transform="rotate(1.3 550 149)" fill="#FFFFFF"/>
+          <rect x="670" y="118" width="160" height="62" rx="8" transform="rotate(-1.5 750 149)" fill="#FFB900"/>
+          <rect x="670" y="212" width="160" height="50" rx="8" transform="rotate(1.2 750 237)" fill="#FEF2F2" stroke="#991B1B"/>
+          <path d="M633 149 L664 149" marker-end="url(#b3cAr)"/>
+          <path d="M750 183 L750 206" marker-end="url(#b3cAr)"/>
+        </g>
+
+        <text class="b3cL" x="46" y="68">Azure RBAC</text>
+        <text class="b3cS" x="46" y="86">recommended; the default for new vaults</text>
+        <text class="b3cS" x="46" y="102">from API version 2026-02-01</text>
+        <text class="b3cL" x="62" y="140">amara</text>
+        <text class="b3cS" x="62" y="156">Owner or User Access</text>
+        <text class="b3cS" x="62" y="170">Administrator</text>
+        <text class="b3cL" x="262" y="140">role assignment</text>
+        <text class="b3cS" x="262" y="156">Key Vault Secrets User</text>
+        <text class="b3cS" x="262" y="170">mi-ingest at bm-kv</text>
+        <text class="b3cL" x="262" y="234">getSecret: allowed</text>
+        <text class="b3cS" x="262" y="250">data plane only</text>
+        <text class="b3cS" x="50" y="226">a Contributor on bm-kv</text>
+        <text class="b3cS" x="50" y="242">cannot grant this role</text>
+        <text class="b3cA" x="46" y="282">the right to grant stays with two roles</text>
+
+        <text class="b3cL" x="466" y="68">Access policies</text>
+        <text class="b3cS" x="466" y="86">a legacy authorization system,</text>
+        <text class="b3cS" x="466" y="102">native to Key Vault</text>
+        <text class="b3cL" x="482" y="140">a Contributor</text>
+        <text class="b3cS" x="482" y="156">holds vaults/write</text>
+        <text class="b3cS" x="482" y="170">on the control plane</text>
+        <text class="b3cL" x="682" y="142">writes an access</text>
+        <text class="b3cL" x="682" y="160">policy for itself</text>
+        <text class="b3cL" x="682" y="234">secrets: readable</text>
+        <text class="b3cS" x="682" y="250">self-granted</text>
+        <text class="b3cS" x="470" y="226">"can grant themselves</text>
+        <text class="b3cS" x="470" y="242">data plane access"</text>
+        <text class="b3cA" x="466" y="282">a control-plane role becomes a data-plane one</text>
+
+        <text class="b3cN" x="30" y="316">Quotes: Azure RBAC vs access policies and Key Vault overview, Microsoft Learn, read 7 December 2026.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the yellow step is the hole: under access policies, managing the vault and reading its secrets are not really separate</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>RBAC for the vault, always<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Azure RBAC vs access policies leaves no room for doubt: "Azure RBAC is the recommended authorization system for the Azure Key Vault data plane", and "Starting with API version 2026-02-01, Azure RBAC is also the default access control model for new key vaults". The other model, by the same page, "is a legacy authorization system, native to Key Vault".</p>
+        <p>The reason is the yellow box. Under access policies, anyone with Contributor on the vault, or any role carrying <code>Microsoft.KeyVault/vaults/write</code>, "can grant themselves data plane access by configuring a Key Vault access policy". A role meant for managing the vault turns into a role for reading every secret in it. Under Azure RBAC the right to hand out access is limited to Owner or User Access Administrator, and the vault gets the rest of the RBAC toolkit the page lists: one model across Azure, central management, Privileged Identity Management and deny assignments.</p>
+        <p>For Brackenmoor the vault holds a key for a feed that carries patient data, so a quiet path from "can manage the vault" to "can read the key" is exactly the gap to close. These pages make no compliance claim for either model; they only show where the two differ. Role-based access as an idea in general lives in learn-data-access-control (<a href="https://phoebefu6.github.io/learn-data-access-control-with-phoebe/">learn-data-access-control ↗</a>).</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Key Vault Secrets User for mi-ingest<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The built-in role for code that only reads secrets is Key Vault Secrets User. Its definition, as captured on 7 December 2026 from the security built-in roles page, has no <code>Actions</code> at all and two <code>DataActions</code>: <code>Microsoft.KeyVault/vaults/secrets/getSecret/action</code> and <code>Microsoft.KeyVault/vaults/secrets/readMetadata/action</code>. That is the shape you want for <code>mi-ingest</code>: it can read a secret's value and metadata, and it cannot change the vault, list keys or certificates, or grant anything to anyone.</p>
+        <p>Assign it at the vault, <code>bm-kv</code>, not at the resource group or subscription: by the scope rule from session 2, a grant higher up would reach every vault below it. The resolver in builder session 8 checks exactly this assignment, a data action allowed and a control-plane read denied (<a href="b8-the-rbac-and-capacity-bench.html#bench">the bench ↗</a>). Key Vault overview also lists two tiers, Standard with software encryption and Premium with HSM-protected keys; for a single API key Standard is the usual starting point, a judgement rather than a Microsoft rule.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The secret rotated in the vault and still sitting in a notebook.</strong> The lab-results vendor rotated its API key and the platform team updated <code>bm-kv</code> the same afternoon, as planned. Two days later an analyst's notebook stopped working: months earlier someone had read the secret once, printed it, and pasted the value into a cell to save a round trip. The old key had been living outside the vault all along, unrotated and unaudited. The story is constructed; the lesson is that a vault only protects secrets that are read from it at run time, every time.</p>
+    </div>
+  </section>
+
+  <section class="section" id="demo-1">
+    <div class="section-kicker">
+      <span class="klabel">Build-along</span>
+      <h2>Walk the credential chain for real</h2>
+      <span class="tag demo">★ 22 min · everyone builds</span>
+    </div>
+    <p class="lede">Four steps on your laptop, then two shown on a subscription. The script asks <code>DefaultAzureCredential</code> for a storage token twice, with every Azure environment variable cleared and nothing signed in, so every rung must fail and the error tells you which ones it tried. That sounds like a pointless run; it is the most direct way to see the ladder from Part 2 as the library actually walks it. The output below is pasted from a real run of exactly this code, with azure-identity 1.27.1 on macOS.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 296" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The real run of b3_identity.py, nothing signed in. Run 1, the default chain with managed identity excluded, tried 8 credentials left to right: Environment, Workload Identity, Shared Token Cache, Visual Studio Code, Azure CLI, Azure PowerShell, Azure Developer CLI and Broker, with Managed Identity drawn as excluded; every one was unavailable and the result was ClientAuthenticationError. Run 2, with AZURE_TOKEN_CREDENTIALS set to dev, skipped Environment, Workload Identity and Managed Identity and tried 6: Shared Token Cache, Visual Studio Code, Azure CLI, Azure PowerShell, Azure Developer CLI and Broker; result ClientAuthenticationError.">
+        <defs>
+          <filter id="b3dSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="47" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b3dHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="b3dAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b3dH { font: 800 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b3dL { font: 600 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b3dS { font: 400 11px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+          .b3dA { font: 700 11px Inter, "Segoe UI", sans-serif; fill: #003E73; }
+          .b3dN { font: 400 12px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="b3dH" x="30" y="26">WHAT b3_identity.py SAW ON A LAPTOP WITH NOTHING SIGNED IN (REAL RUN)</text>
+        <text class="b3dA" x="30" y="56">Run 1 · default chain, managed identity excluded: 8 tried, 8 unavailable</text>
+        <text class="b3dA" x="30" y="170">Run 2 · AZURE_TOKEN_CREDENTIALS=dev: 3 skipped, 6 tried, 6 unavailable</text>
+
+        <g filter="url(#b3dSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="30" y="66" width="86" height="44" rx="6" transform="rotate(-1.5 73 88)" fill="#FFFFFF"/>
+          <rect x="122" y="66" width="86" height="44" rx="6" transform="rotate(1.2 165 88)" fill="#FFFFFF"/>
+          <rect x="214" y="66" width="86" height="44" rx="6" transform="rotate(-0.8 257 88)" fill="#EDEBE9" stroke="#C8C6C4"/>
+          <rect x="306" y="66" width="86" height="44" rx="6" transform="rotate(1.6 349 88)" fill="#FFFFFF"/>
+          <rect x="398" y="66" width="86" height="44" rx="6" transform="rotate(-1.1 441 88)" fill="#FFFFFF"/>
+          <rect x="490" y="66" width="86" height="44" rx="6" transform="rotate(0.9 533 88)" fill="#FFFFFF"/>
+          <rect x="582" y="66" width="86" height="44" rx="6" transform="rotate(-1.4 625 88)" fill="#FFFFFF"/>
+          <rect x="674" y="66" width="86" height="44" rx="6" transform="rotate(1.3 717 88)" fill="#FFFFFF"/>
+          <rect x="766" y="66" width="86" height="44" rx="6" transform="rotate(-0.7 809 88)" fill="#FFFFFF"/>
+          <path d="M34 128 L590 128" marker-end="url(#b3dAr)"/>
+          <rect x="600" y="116" width="252" height="26" rx="5" transform="rotate(-0.6 726 129)" fill="#FFB900"/>
+
+          <rect x="30" y="180" width="86" height="44" rx="6" transform="rotate(1.2 73 202)" fill="#EDEBE9" stroke="#C8C6C4"/>
+          <rect x="122" y="180" width="86" height="44" rx="6" transform="rotate(-1 165 202)" fill="#EDEBE9" stroke="#C8C6C4"/>
+          <rect x="214" y="180" width="86" height="44" rx="6" transform="rotate(0.8 257 202)" fill="#EDEBE9" stroke="#C8C6C4"/>
+          <rect x="306" y="180" width="86" height="44" rx="6" transform="rotate(-1.3 349 202)" fill="#FFFFFF"/>
+          <rect x="398" y="180" width="86" height="44" rx="6" transform="rotate(1.5 441 202)" fill="#FFFFFF"/>
+          <rect x="490" y="180" width="86" height="44" rx="6" transform="rotate(-0.9 533 202)" fill="#FFFFFF"/>
+          <rect x="582" y="180" width="86" height="44" rx="6" transform="rotate(1.1 625 202)" fill="#FFFFFF"/>
+          <rect x="674" y="180" width="86" height="44" rx="6" transform="rotate(-1.2 717 202)" fill="#FFFFFF"/>
+          <rect x="766" y="180" width="86" height="44" rx="6" transform="rotate(0.8 809 202)" fill="#FFFFFF"/>
+          <path d="M310 242 L590 242" marker-end="url(#b3dAr)"/>
+          <rect x="600" y="230" width="252" height="26" rx="5" transform="rotate(0.6 726 243)" fill="#FFB900"/>
+        </g>
+
+        <text class="b3dS" x="38" y="84">Environment</text>
+        <text class="b3dS" x="130" y="84">Workload</text>
+        <text class="b3dS" x="130" y="99">Identity</text>
+        <text class="b3dS" x="222" y="84">Managed</text>
+        <text class="b3dS" x="222" y="99">excluded</text>
+        <text class="b3dS" x="314" y="84">Shared</text>
+        <text class="b3dS" x="314" y="99">Token Cache</text>
+        <text class="b3dS" x="406" y="84">Visual</text>
+        <text class="b3dS" x="406" y="99">Studio Code</text>
+        <text class="b3dS" x="498" y="84">Azure CLI</text>
+        <text class="b3dS" x="590" y="84">Azure</text>
+        <text class="b3dS" x="590" y="99">PowerShell</text>
+        <text class="b3dS" x="682" y="84">Azure Dev</text>
+        <text class="b3dS" x="682" y="99">CLI</text>
+        <text class="b3dS" x="774" y="84">Broker</text>
+        <text class="b3dL" x="612" y="134">ClientAuthenticationError</text>
+
+        <text class="b3dS" x="38" y="198">Environment</text>
+        <text class="b3dS" x="38" y="213">skipped</text>
+        <text class="b3dS" x="130" y="198">Workload</text>
+        <text class="b3dS" x="130" y="213">skipped</text>
+        <text class="b3dS" x="222" y="198">Managed</text>
+        <text class="b3dS" x="222" y="213">skipped</text>
+        <text class="b3dS" x="314" y="198">Shared</text>
+        <text class="b3dS" x="314" y="213">Token Cache</text>
+        <text class="b3dS" x="406" y="198">Visual</text>
+        <text class="b3dS" x="406" y="213">Studio Code</text>
+        <text class="b3dS" x="498" y="198">Azure CLI</text>
+        <text class="b3dS" x="590" y="198">Azure</text>
+        <text class="b3dS" x="590" y="213">PowerShell</text>
+        <text class="b3dS" x="682" y="198">Azure Dev</text>
+        <text class="b3dS" x="682" y="213">CLI</text>
+        <text class="b3dS" x="774" y="198">Broker</text>
+        <text class="b3dL" x="612" y="248">ClientAuthenticationError</text>
+
+        <text class="b3dN" x="30" y="284">Interactive browser is off by default, so it never appears. Shared Token Cache ran on macOS on this run.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - every link fails because nothing is signed in; the point is the list itself, which is the ladder from Part 2 as the library really walks it</figcaption>
+    </figure>
+
+    <div class="steps">
+      <div class="step">
+        <p><strong>Reuse the builder environment from session 1.</strong> If you built it in <a href="b1-adls-gen2-layout-and-parquet.html">builder session 1</a>, activate it and you are done: azure-identity 1.27.1 is already in the pinned list. If you are starting fresh, this is the one package tonight's script needs. For the cleanest result, run it in a terminal where you have not signed in to the Azure CLI, Azure PowerShell or the Azure Developer CLI; if you have, the chain may find you and print "got a token" instead, which is the chain working, not a mistake.</p>
+        <div class="prompt-box good"><span class="label">★ Step 1 · setup (verified 7 December 2026, Python 3.11)</span>python -m venv .venv &amp;&amp; . .venv/bin/activate
+pip install azure-identity==1.27.1
+
+# already have the session 1 environment? just activate it
+. .venv/bin/activate</div>
+      </div>
+      <div class="step">
+        <p><strong>Clear the environment and write a helper that reports the chain.</strong> Save steps 2 and 3 as one file, <code>b3_identity.py</code>. The script silences the library's own warning log, removes the four environment variables that would change the chain, and defines <code>try_chain</code>: ask for a storage token, and if that fails, print the error type and the name of every credential the error message mentions.</p>
+        <div class="prompt-box good"><span class="label">★ Step 2 · b3_identity.py, part 1 of 2</span># Builder session 3: watch DefaultAzureCredential walk its chain on a laptop with nothing signed in.
+# Needs: pip install azure-identity==1.27.1
+import os, logging
+from azure.identity import DefaultAzureCredential, CredentialUnavailableError
+from azure.core.exceptions import ClientAuthenticationError
+
+logging.getLogger("azure.identity").setLevel(logging.CRITICAL)  # keep the warning log quiet; we print the chain ourselves
+for k in ["AZURE_CLIENT_ID", "AZURE_TENANT_ID", "AZURE_CLIENT_SECRET", "AZURE_TOKEN_CREDENTIALS"]:
+    os.environ.pop(k, None)
+
+def try_chain(label, **kw):
+    cred = DefaultAzureCredential(**kw)
+    try:
+        cred.get_token("https://storage.azure.com/.default")
+        print(label, "-&gt; got a token")
+    except (CredentialUnavailableError, ClientAuthenticationError) as e:
+        lines = [l.strip() for l in str(e).splitlines() if l.strip()]
+        print(label, "-&gt;", type(e).__name__)
+        for l in lines:
+            if ":" in l and "Credential" in l.split(":")[0]:
+                print("   ", l.split(":")[0])</div>
+      </div>
+      <div class="step">
+        <p><strong>Run the chain twice.</strong> The first call excludes the managed identity probe, which on a laptop only waits for an endpoint that is not there. The second sets <code>AZURE_TOKEN_CREDENTIALS=dev</code>, so the chain keeps only developer tools. The comment in the script frames it as the alternative to the whole chain; read it as the laptop half of that advice: <code>dev</code> on a laptop, and in a deployed job <code>prod</code> or, better, <code>ManagedIdentityCredential</code> by name.</p>
+        <div class="prompt-box good"><span class="label">★ Step 3 · b3_identity.py, part 2 of 2</span># 1. the whole chain, skipping the slow managed identity probe on a laptop
+try_chain("default chain, managed identity excluded", exclude_managed_identity_credential=True)
+# 2. what a deployed app should use instead of the whole chain
+os.environ["AZURE_TOKEN_CREDENTIALS"] = "dev"
+try_chain("AZURE_TOKEN_CREDENTIALS=dev (developer tools only)")</div>
+      </div>
+      <div class="step">
+        <p><strong>Run it and compare with this real output.</strong> Read the two lists against the ladder in Part 2. The first run tried 8 credentials: rungs 1 and 2, then 4 to 8, then 10. Managed Identity is missing because the script excluded it, and Interactive browser is missing because it is off by default. The second run tried 6: the three deployed-service rungs are gone, and what remains is the developer tools plus Broker. One honest oddity: the Python page lists Shared Token Cache as Windows only, yet on this run, on macOS, it was attempted. Both runs end in <code>ClientAuthenticationError</code>, because nothing was signed in.</p>
+        <div class="prompt-box good"><span class="label">★ Step 4 · python b3_identity.py (real output)</span>default chain, managed identity excluded -&gt; ClientAuthenticationError
+    EnvironmentCredential
+    WorkloadIdentityCredential
+    SharedTokenCacheCredential
+    VisualStudioCodeCredential
+    AzureCliCredential
+    AzurePowerShellCredential
+    AzureDeveloperCliCredential
+    BrokerCredential
+AZURE_TOKEN_CREDENTIALS=dev (developer tools only) -&gt; ClientAuthenticationError
+    SharedTokenCacheCredential
+    VisualStudioCodeCredential
+    AzureCliCredential
+    AzurePowerShellCredential
+    AzureDeveloperCliCredential
+    BrokerCredential</div>
+      </div>
+    </div>
+
+    <div class="callout tip">
+      <p><strong>On a real subscription (optional).</strong> Shown, needs an Azure subscription: the two steps that turn tonight's chain into a working read. First grant <code>mi-ingest</code> the Key Vault Secrets User role on <code>bm-kv</code> and nothing wider; then read the lab-feed key with <code>SecretClient</code>. The secret name <code>lab-feed-api-key</code> is constructed. Reading a secret also needs the <code>azure-keyvault-secrets</code> package, which is not in the pinned list because nothing here ran against a real vault. Creating the vault and identity as code is learn-terraform's ground (<a href="https://phoebefu6.github.io/learn-terraform-with-phoebe/">learn-terraform ↗</a>).</p>
+    </div>
+    <div class="prompt-box good"><span class="label">★ Shown, needs an Azure subscription · grant mi-ingest read access to secrets in bm-kv</span>az role assignment create \
+  --assignee-object-id $(az identity show --name mi-ingest --resource-group &lt;its resource group&gt; --query principalId -o tsv) \
+  --assignee-principal-type ServicePrincipal \
+  --role "Key Vault Secrets User" \
+  --scope $(az keyvault show --name bm-kv --query id -o tsv)</div>
+    <div class="prompt-box good"><span class="label">★ Shown, needs an Azure subscription · read the secret from code running as mi-ingest</span>from azure.identity import DefaultAzureCredential
+from azure.keyvault.secrets import SecretClient
+
+client = SecretClient(vault_url="https://bm-kv.vault.azure.net", credential=DefaultAzureCredential())
+secret = client.get_secret("lab-feed-api-key")   # constructed secret name
+print(secret.name, "length", len(secret.value))   # never print the value itself</div>
+    <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · the shape of the replies</span>The role assignment returns a JSON document. Look for: "roleDefinitionName" set to Key Vault Secrets User, "principalType" set to ServicePrincipal, and a "scope" that ends in /providers/Microsoft.KeyVault/vaults/ followed by your vault's name. Ids carry your own subscription and identity.
+
+The Python call, run on a resource with mi-ingest attached, prints the secret's name and the length of its value. Run on your laptop, the same code reads the secret as you, through your Azure CLI sign-in, and only if you hold a role that allows it.</div>
+
+    <div class="prompt-box bad"><span class="label">✗ The two habits this session exists to remove</span>conn = "DefaultEndpointsProtocol=https;AccountName=bmlakeprod;AccountKey=(the key);..."   # in the repo
+lab_key = "(pasted from the vault once, months ago)"                                     # in a notebook cell</div>
+  </section>
+
+  <section class="section" id="exercise">
+    <div class="section-kicker">
+      <span class="klabel">Homework</span>
+      <h2>Before session 4</h2>
+      <span class="tag exercise">30 min</span>
+    </div>
+    <ol>
+      <li><strong>Let the chain find you.</strong> Sign in with <code>az login</code> and run <code>b3_identity.py</code> again. Which rung answered, and on which run? Then set <code>AZURE_TOKEN_CREDENTIALS=prod</code> in the script instead of <code>dev</code> and predict, before you run it, what the error will list.</li>
+      <li><strong>Name the credential.</strong> Rewrite <code>try_chain</code> so the second run uses <code>AzureCliCredential()</code> directly instead of the whole chain. What does the error look like now when nothing is signed in, and why is that the point of Microsoft's "replace it once deployed" advice?</li>
+      <li><strong>Inventory Brackenmoor's secrets.</strong> List every credential the ingest pipeline and the letter app use today, and mark each one as "replace with a managed identity" or "must stay a secret, goes in <code>bm-kv</code>". Note who rotates each remaining secret.</li>
+      <li><strong>Check a vault you can see.</strong> If you have a subscription, open any key vault's Access configuration in the portal and note which permission model it uses. If it is access policies, write down who holds Contributor on it, because by Part 3 they can read its secrets.</li>
+    </ol>
+  </section>
+
+  <section class="section" id="quiz">
+    <div class="section-kicker">
+      <span class="klabel">Check yourself</span>
+      <h2>Three questions</h2>
+    </div>
+    <p>Clear all three and builder session 3 gets stamped in your passport.</p>
+
+    <div class="quiz-q" data-answer="2">
+      <p class="qtext">1 · The ingest job runs in Azure with <code>mi-ingest</code> attached and no Azure environment variables set. Which credential in <code>DefaultAzureCredential</code>'s chain returns its token?</p>
+      <button class="qopt" type="button">A · EnvironmentCredential, because it is always first</button>
+      <button class="qopt" type="button">B · AzureCliCredential, because the engineer who deployed it was signed in</button>
+      <button class="qopt" type="button">C · ManagedIdentityCredential, third in the chain, after Environment and Workload Identity come up unavailable</button>
+      <button class="qopt" type="button">D · InteractiveBrowserCredential, which opens a sign-in page on the server</button>
+      <p class="qwhy">Environment and Workload Identity have nothing to work with, so the chain falls to rung 3, Managed Identity, which answers as mi-ingest. The first token wins and the rest of the chain never runs.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="3">
+      <p class="qtext">2 · What does setting <code>AZURE_TOKEN_CREDENTIALS=dev</code> change?</p>
+      <button class="qopt" type="button">A · Nothing unless the code also sets a client secret</button>
+      <button class="qopt" type="button">B · It switches the chain to a development tenant</button>
+      <button class="qopt" type="button">C · It makes the chain try managed identity first</button>
+      <button class="qopt" type="button">D · It skips the deployed-service credentials and keeps only developer tools; in the real run the list fell from 8 to 6</button>
+      <p class="qwhy">Supported since azure-identity 1.23.0. The real run dropped Environment and Workload Identity (managed identity was already excluded) and kept Shared Token Cache, Visual Studio Code, the three CLIs and Broker.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="1">
+      <p class="qtext">3 · Why is a vault that uses access policies risky when someone holds Contributor on it?</p>
+      <button class="qopt" type="button">A · Contributor can delete the subscription</button>
+      <button class="qopt" type="button">B · With vaults/write, a Contributor "can grant themselves data plane access" by writing an access policy, so managing the vault quietly becomes reading its secrets</button>
+      <button class="qopt" type="button">C · Access policies turn off Entra ID sign-in</button>
+      <button class="qopt" type="button">D · Access policies cost more than Azure RBAC</button>
+      <p class="qwhy">Under Azure RBAC, the recommended model and the default for new vaults from API version 2026-02-01, only Owner or User Access Administrator can grant access, so a Contributor stays on the control plane.</p>
+    </div>
+
+    <p class="quiz-score"></p>
+  </section>
+
+  <section class="section" id="official">
+    <div class="section-kicker">
+      <span class="klabel">Sources covered</span>
+      <h2>What this session teaches, and where it came from</h2>
+    </div>
+    <div class="covered">
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">System and user-assigned identities, lifecycle, sharing, recommended type, no extra cost</span><span class="note">Managed identities for Azure resources, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Managed identity as one of four security principal kinds</span><span class="note">What is Azure role-based access control (Azure RBAC)?, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">DefaultAzureCredential order, AZURE_TOKEN_CREDENTIALS, replace it once deployed</span><span class="note">Credential chains in the Azure Identity library for Python, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Key Vault authentication and authorization, Standard and Premium tiers</span><span class="note">Key Vault overview, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Azure RBAC recommended and default from API version 2026-02-01; access policies legacy; Contributor self-grant risk</span><span class="note">Azure RBAC vs access policies, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Key Vault Secrets User data actions</span><span class="note">Azure built-in roles (security), Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">The build-along output</span><span class="note">Real run, Python 3.11, azure-identity 1.27.1, macOS, nothing signed in</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">Key Vault role assignment and SecretClient read</span><span class="note">Shown, needs an Azure subscription; not run here</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">Brackenmoor Clinics, its identities, its vault and the three stories</span><span class="note">Constructed</span></div>
+    </div>
+    <p class="mono" style="margin-top:14px">Every fact on this page, and its verification tier, is recorded in the course's source map.</p>
+  </section>
+
+  <section class="cheat" id="cheatsheet">
+    <h3>Builder session 3 cheat sheet <span>· pin this</span></h3>
+    <div class="grid-2">
+      <div class="cheat-item"><b>Managed identity</b><span>An identity with no secret. System-assigned dies with its resource; user-assigned lives on and can be shared.</span></div>
+      <div class="cheat-item"><b>The chain</b><span>Environment, Workload Identity, Managed Identity, then developer tools. First token wins.</span></div>
+      <div class="cheat-item"><b>AZURE_TOKEN_CREDENTIALS</b><span><code>dev</code> keeps developer tools, <code>prod</code> keeps deployed-service ones. azure-identity 1.23.0 or later.</span></div>
+      <div class="cheat-item"><b>Once deployed</b><span>Name the credential: <code>ManagedIdentityCredential</code>, not the whole chain.</span></div>
+      <div class="cheat-item"><b>Key Vault model</b><span>Azure RBAC, recommended and the default for new vaults from API version 2026-02-01. Access policies are legacy.</span></div>
+      <div class="cheat-item"><b>Read-only secrets</b><span>Key Vault Secrets User at the vault: getSecret and readMetadata, no control-plane Actions.</span></div>
+    </div>
+  </section>
+
+  <div class="callout next">
+    <span class="nx-pill">Next session</span>
+    <p>With the pipeline signing in properly, the data needs somewhere to land beyond the lake. Builder session 4 builds Brackenmoor's appointments twice by hand, once as tables in Azure SQL and once as documents in Cosmos DB, and shows how a partition key decides where every document lives.</p>
+  </div>
+
+  <footer class="pagefoot">
+    <span>Builder session 3 of 8 · learn-azure-with-phoebe · by Phoebe Fu &nbsp;·&nbsp; 📚 <a href="https://phoebefu6.github.io/learn-with-phoebe/">Learn with Phoebe ↗</a></span>
+    <span><a href="b2-rbac-as-azure-evaluates-it.html">← Prev: RBAC as Azure evaluates it</a> &nbsp;·&nbsp; <a href="b4-azure-sql-and-cosmos-db-by-hand.html">Next: Azure SQL and Cosmos DB by hand →</a></span>
+  </footer>
+
+</main>
+
+<script src="../assets/app.js?v=3"></script>
+</body>
+</html>

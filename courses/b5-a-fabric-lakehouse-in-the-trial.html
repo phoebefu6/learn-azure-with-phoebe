@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- social:start -->
+<meta name="description" content="Builder session 5 of 8. Start the Microsoft Fabric trial, see what a lakehouse is made of, write a real Delta table on your laptop and read its log, then point a shortcut at the lake instead of copying it.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Learn with Phoebe">
+<meta property="og:title" content="A Fabric lakehouse in the trial - learn azure with phoebe">
+<meta property="og:description" content="Builder session 5 of 8. A Fabric lakehouse stores Delta tables. Write one on a laptop, watch three versions land in the log, and learn what the trial gives you and what it takes away after 60 days.">
+<meta property="og:url" content="https://phoebefu6.github.io/learn-azure-with-phoebe/courses/b5-a-fabric-lakehouse-in-the-trial.html">
+<meta property="og:image" content="https://phoebefu6.github.io/learn-azure-with-phoebe/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="A Fabric lakehouse in the trial - learn azure with phoebe">
+<meta name="twitter:description" content="Builder session 5 of 8. The Fabric trial, the Delta log, time travel, shortcuts and the read-only SQL analytics endpoint.">
+<meta name="twitter:image" content="https://phoebefu6.github.io/learn-azure-with-phoebe/assets/og-cover.png">
+<!-- social:end -->
+<title>Builder session 5 · A Fabric lakehouse in the trial - learn azure with phoebe</title>
+<link rel="stylesheet" href="../assets/style.css?v=6">
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="wrap">
+    <span class="crumb"><a href="../index.html">learn-azure-with-phoebe</a> / Builder session 5 of 8</span>
+    <button class="btn" id="toggle-all" type="button">Expand all</button>
+    <button class="btn primary" id="zoom-toggle" type="button">Projector zoom: off</button>
+  </div>
+</div>
+
+<header class="masthead">
+  <div class="wrap">
+    <div class="eyebrow">Learn Azure with Phoebe · Builder track · Session 5 of 8</div>
+    <h1>A Fabric lakehouse <span class="accent">in the trial</span></h1>
+    <p class="sub">Four sessions in, Brackenmoor's lake has folders, roles, identities and two databases. Tonight it gets the piece most data teams now meet first: a Microsoft Fabric lakehouse. You start the trial and learn exactly what it gives you and for how long, open up a Delta table on your laptop to see that its log is the table, and then point a shortcut at <code>bmlakeprod</code> instead of copying it, with the SQL analytics endpoint reading the result.</p>
+    <div class="chip-row">
+      <span class="chip level">🟠 Applied</span>
+      <span class="chip audience">Data engineers, analytics engineers, builders</span>
+      <span class="chip audience">Laptop + Fabric trial</span>
+      <span class="chip time">45 min</span>
+    </div>
+    <div class="agenda">
+      <span class="a1" style="flex:1">0-3 · Welcome</span>
+      <span class="a2" style="flex:4">3-18 · Trial, Delta log, shortcuts</span>
+      <span class="a3" style="flex:5">18-40 · Build-along: a Delta table and its versions</span>
+      <span class="a4" style="flex:1">40-45 · Q&amp;A</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="section" id="intro">
+    <div class="section-kicker">
+      <span class="klabel">Part 0</span>
+      <h2>Where we start</h2>
+    </div>
+    <p class="lede">Leader session 5 drew Fabric in one picture: one OneLake per tenant, workspaces inside it, items inside those. Tonight you open one of those items. A lakehouse is where a Fabric data team lands and shapes tables, and every table in it is a Delta table, which is Parquet files plus a folder of small JSON files that say which Parquet files count. The running case is still Brackenmoor Clinics, constructed, and tonight's workspace is <code>clinic-ops</code>. The Delta part runs entirely on your laptop with real output; the Fabric part needs the trial and is shown, with the shape of what comes back and no made-up values.</p>
+
+    <div class="legend">
+      <span class="pill">🎫 Clear all three quiz questions to stamp your passport</span>
+      <span class="pill">Live = presented in the 45 minutes</span>
+      <span class="pill">Self-study = the full depth, after class</span>
+      <span class="pill">★ Build-along = you make the artifact</span>
+    </div>
+
+    <div class="callout win">
+      <p><strong>★ What you walk out with tonight.</strong> A Delta table called <code>appointments</code> on your laptop with three versions in its log, a WRITE, a second WRITE and a DELETE, and the proof that the past is still readable: 780 rows at version 1, 570 rows now, in the real run. You also leave knowing the five trial facts that decide whether your work survives day 61, and the habit of reaching for a shortcut before a copy.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-1">
+    <div class="section-kicker">
+      <span class="klabel">Part 1 · covers the Fabric trial and the lakehouse</span>
+      <h2>What the trial hands you, and what sits inside a lakehouse</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">Fabric is "delivered as a software-as-a-service (SaaS) platform", and its overview page adds a line that surprises Azure people: "You don't need an Azure account to use Fabric." The trial is the cheapest way in. It gives you a capacity, the compute a workspace runs on, and inside a workspace on that capacity you create a lakehouse. The lakehouse has two folders, <code>Tables</code> and <code>Files</code>, and an SQL analytics endpoint that Fabric generates for you.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 336" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A trial capacity, F4 or F64 for 60 days, holds the constructed workspace clinic-ops. Inside it the lakehouse bm-lakehouse has a Tables folder of Delta tables, highlighted, a Files folder for unmanaged files, and a shortcut Files/curated that points out to the curated container of the storage account bmlakeprod in the Azure subscription bm-data-prod, where the data stays. Next to the lakehouse is its auto-generated SQL analytics endpoint, read-only, which sees Delta tables only. A side panel lists the trial terms: 60 days free, F4 or F64, up to 1 TB of OneLake storage, no Copilot or AI experiences, content kept 14 days after expiry.">
+        <defs>
+          <filter id="b5aSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="51" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b5aHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="b5aAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b5aH { font: 800 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b5aL { font: 600 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b5aS { font: 400 11px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+          .b5aB { font: 800 11px Inter, "Segoe UI", sans-serif; fill: #7A4F00; }
+          .b5aA { font: 700 11px Inter, "Segoe UI", sans-serif; fill: #003E73; }
+          .b5aN { font: 400 12px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="b5aH" x="30" y="26">ONE LAKEHOUSE ON A TRIAL CAPACITY, AND THE ONE THING IT DOES NOT HOLD</text>
+
+        <g filter="url(#b5aSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="30" y="44" width="580" height="262" rx="10" transform="rotate(-0.3 320 175)" fill="#FFFFFF"/>
+          <rect x="46" y="78" width="548" height="216" rx="10" transform="rotate(0.3 320 186)" fill="#EFF6FC"/>
+          <rect x="62" y="110" width="330" height="170" rx="8" transform="rotate(-0.4 227 195)" fill="#FFFFFF"/>
+          <rect x="76" y="142" width="146" height="58" rx="6" transform="rotate(-1.5 149 171)" fill="#FFB900"/>
+          <rect x="232" y="142" width="146" height="58" rx="6" transform="rotate(1.2 305 171)" fill="#E5FAFF"/>
+          <rect x="76" y="212" width="302" height="54" rx="6" transform="rotate(0.6 227 239)" fill="#FFFFFF"/>
+          <rect x="410" y="142" width="170" height="90" rx="8" transform="rotate(1 495 187)" fill="#FFFFFF"/>
+          <path d="M395 186 L405 186" marker-end="url(#b5aAr)"/>
+          <rect x="640" y="44" width="210" height="130" rx="8" transform="rotate(0.8 745 109)" fill="#E5FAFF"/>
+          <rect x="640" y="206" width="210" height="76" rx="8" transform="rotate(-1 745 244)" fill="#FFFFFF"/>
+          <rect x="652" y="262" width="186" height="12" rx="3" transform="rotate(-1 745 268)" fill="url(#b5aHc)"/>
+          <path d="M381 250 L634 250" marker-end="url(#b5aAr)"/>
+        </g>
+
+        <text class="b5aL" x="44" y="64">trial capacity, F4 or F64, for 60 days</text>
+        <text class="b5aL" x="60" y="98">workspace clinic-ops</text>
+        <text class="b5aL" x="76" y="130">lakehouse bm-lakehouse</text>
+        <text class="b5aL" x="88" y="164">Tables/</text>
+        <text class="b5aL" x="88" y="184">Delta tables</text>
+        <text class="b5aL" x="244" y="164">Files/</text>
+        <text class="b5aS" x="244" y="184">unmanaged files</text>
+        <text class="b5aL" x="90" y="234">Files/curated (shortcut)</text>
+        <text class="b5aS" x="90" y="252">a pointer, holds no bytes</text>
+        <text class="b5aL" x="424" y="164">SQL analytics</text>
+        <text class="b5aL" x="424" y="180">endpoint</text>
+        <text class="b5aB" x="424" y="200">read-only</text>
+        <text class="b5aS" x="424" y="218">sees Delta tables only</text>
+        <text class="b5aS" x="410" y="272">points at the lake, no copy</text>
+
+        <text class="b5aH" x="654" y="66">THE TRIAL</text>
+        <text class="b5aS" x="654" y="86">60 days, free</text>
+        <text class="b5aS" x="654" y="102">F4 or F64 capacity</text>
+        <text class="b5aS" x="654" y="118">up to 1 TB OneLake storage</text>
+        <text class="b5aS" x="654" y="134">no Copilot or AI experiences</text>
+        <text class="b5aB" x="654" y="152">content kept 14 days after</text>
+
+        <text class="b5aA" x="640" y="198">Azure subscription bm-data-prod</text>
+        <text class="b5aL" x="654" y="228">bmlakeprod / curated</text>
+        <text class="b5aS" x="654" y="246">ADLS Gen2, outside Fabric</text>
+
+        <text class="b5aN" x="30" y="328">Names constructed for Brackenmoor; terms from Fabric trial and Lakehouse overview, read 7 December 2026.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the yellow box is what a lakehouse is for: Delta tables, the only thing the SQL endpoint can see</figcaption>
+    </figure>
+
+    <details class="card" open>
+      <summary><span class="mode live">Live</span>What the trial gives you<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The Fabric trial page, updated 3 December 2026, is short and worth reading line by line. It gives "free access for 60 days", on a capacity "configured as either an F4 capacity (4 capacity units) or an F64 capacity (64 capacity units)". New tenants may get only F4, and eligible users can ask to go from 4 to 64. You get up to 1 TB of OneLake storage. Copilot and AI experiences are not supported on a trial capacity, Private Link is disabled, there is no autoscale, and you can create up to three SQL databases.</p>
+        <p>The line that matters most for a builder is the last one: when the trial ends, your content is kept for 14 days. After that it is gone unless the workspace has moved to a paid capacity. Put the end date in your calendar the day you start, together with the date 14 days after it.</p>
+        <p>One honest disagreement to know about. The Fabric licenses page, updated 10 November 2026, still lists the trial as 64 capacity units and says it "includes F64 capacity equivalent". The trial page is newer and says F4 or F64, so these pages follow the trial page. If a colleague quotes "the trial is an F64", they are reading the older page, not wrong on purpose. Re-verify both before you plan a workshop around them; Fabric trial terms have changed within weeks before.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>No default semantic model since 5 September 2025<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Older tutorials, and plenty of screenshots in team wikis, show a new lakehouse arriving with three things: the lakehouse, its SQL analytics endpoint, and a default semantic model ready for Power BI. Lakehouse overview now says default semantic models are no longer created automatically for new lakehouses, since 5 September 2025. So in the trial you get the lakehouse and the endpoint, and a report needs a semantic model you create on purpose.</p>
+        <p>That is a small change with a practical upside: a model somebody chose to build tends to have an owner. How to design that model, which tables become facts and which become dimensions, is warehouse modelling, and it lives in <a href="https://phoebefu6.github.io/learn-data-warehouse-with-phoebe/">learn-data-warehouse ↗</a>. If you follow an old tutorial and the model it mentions is missing, this is why.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The trial that expired with the only copy.</strong> An analytics engineer starts the Fabric trial to prototype a clinic dashboard, uploads a cleaned extract into the lakehouse <code>Files</code>, builds a notebook and a report on top, and the team starts using it. Nobody notes the start date. Sixty days later the capacity stops; the 14-day grace period passes during a holiday; the extract, the notebook and the report go with it, and the cleaned extract existed nowhere else. The story is a constructed composite. The lesson costs nothing: keep the source of truth in the lake, reach it through a shortcut, and treat anything only in the trial as temporary. And for Brackenmoor in particular, keep real patient data out of a personal trial altogether; the build-along uses constructed rows for exactly that reason.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-2">
+    <div class="section-kicker">
+      <span class="klabel">Part 2 · covers the Delta table shape</span>
+      <h2>A Delta table is Parquet plus a log that says which Parquet counts</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">OneLake stores tables in "Delta Parquet or Iceberg format", and a lakehouse's <code>Tables</code> folder is Delta. Open one up and you find what you built in builder session 1, hive-style folders of Parquet files, plus one extra folder, <code>_delta_log</code>. Every change to the table writes a new numbered JSON file there. Read the log in order and you know exactly which files make up the table at any version.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 318" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The folder bm-lakehouse/Tables/appointments from the real build-along run. The _delta_log folder, highlighted, holds three files, 00000000000000000000.json, 00000000000000000001.json and 00000000000000000002.json. Below it are two data folders, day=2026-11-01 and day=2026-11-02, holding Parquet files. Arrows link each log file to a version: v0 WRITE creates the table with day=2026-11-01; v1 WRITE appends day=2026-11-02, 780 rows; v2 DELETE removes rows where status is cancelled, 570 rows now.">
+        <defs>
+          <filter id="b5bSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="57" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b5bHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="b5bAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b5bH { font: 800 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b5bL { font: 600 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b5bS { font: 400 11px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+          .b5bV { font: 800 18px Inter, "Segoe UI", sans-serif; fill: #003E73; }
+          .b5bA { font: 700 11px Inter, "Segoe UI", sans-serif; fill: #003E73; }
+          .b5bN { font: 400 12px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="b5bH" x="30" y="26">INSIDE A DELTA TABLE: THE LOG ON THE LEFT DECIDES THE VERSIONS ON THE RIGHT</text>
+
+        <g filter="url(#b5bSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="30" y="44" width="400" height="240" rx="10" transform="rotate(-0.3 230 164)" fill="#FFFFFF"/>
+          <rect x="56" y="80" width="360" height="104" rx="8" transform="rotate(0.8 236 132)" fill="#FFB900"/>
+          <rect x="56" y="196" width="170" height="74" rx="6" transform="rotate(-1.2 141 233)" fill="#EFF6FC"/>
+          <rect x="66" y="246" width="150" height="16" rx="3" transform="rotate(-1.2 141 254)" fill="url(#b5bHc)"/>
+          <rect x="240" y="196" width="176" height="74" rx="6" transform="rotate(1 328 233)" fill="#EFF6FC"/>
+          <rect x="250" y="246" width="156" height="16" rx="3" transform="rotate(1 328 254)" fill="url(#b5bHc)"/>
+          <rect x="460" y="44" width="390" height="240" rx="10" transform="rotate(0.3 655 164)" fill="#EFF6FC"/>
+          <rect x="476" y="70" width="358" height="50" rx="6" transform="rotate(-0.6 655 95)" fill="#FFFFFF"/>
+          <rect x="476" y="134" width="358" height="50" rx="6" transform="rotate(0.5 655 159)" fill="#FFFFFF"/>
+          <rect x="476" y="198" width="358" height="50" rx="6" transform="rotate(-0.4 655 223)" fill="#FFFFFF"/>
+          <path d="M420 118 L470 96" marker-end="url(#b5bAr)"/>
+          <path d="M420 140 L470 158" marker-end="url(#b5bAr)"/>
+          <path d="M420 162 L470 220" marker-end="url(#b5bAr)"/>
+        </g>
+
+        <text class="b5bA" x="46" y="66">bm-lakehouse/Tables/appointments/</text>
+        <text class="b5bL" x="70" y="100">_delta_log/ (the log is the table)</text>
+        <text class="b5bL" x="70" y="122">00000000000000000000.json</text>
+        <text class="b5bL" x="70" y="144">00000000000000000001.json</text>
+        <text class="b5bL" x="70" y="166">00000000000000000002.json</text>
+        <text class="b5bL" x="68" y="218">day=2026-11-01/</text>
+        <text class="b5bS" x="68" y="236">Parquet files</text>
+        <text class="b5bL" x="252" y="218">day=2026-11-02/</text>
+        <text class="b5bS" x="252" y="236">Parquet files</text>
+
+        <text class="b5bL" x="490" y="92">v0  WRITE</text>
+        <text class="b5bS" x="490" y="110">creates the table, day=2026-11-01</text>
+        <text class="b5bL" x="490" y="156">v1  WRITE, append</text>
+        <text class="b5bS" x="490" y="174">adds day=2026-11-02</text>
+        <text class="b5bV" x="820" y="166" text-anchor="end">780 rows</text>
+        <text class="b5bL" x="490" y="220">v2  DELETE</text>
+        <text class="b5bS" x="490" y="238">removes status = 'cancelled'</text>
+        <text class="b5bV" x="820" y="230" text-anchor="end">570 rows</text>
+        <text class="b5bA" x="476" y="270">older versions stay readable</text>
+
+        <text class="b5bN" x="30" y="308">File names, versions and row counts come from the real run of b5_delta.py with deltalake 1.7.0.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the yellow folder is the table; the Parquet files are only what the log points at</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>The log is the table<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Look at the build-along's folder listing first and the idea becomes physical. There are two data folders, <code>day=2026-11-01</code> and <code>day=2026-11-02</code>, the same <code>key=value</code> partitioning you used in builder session 1. Then there is <code>_delta_log</code> with three files: <code>00000000000000000000.json</code> for version 0, <code>...1.json</code> for version 1, <code>...2.json</code> for version 2. Each one records what that commit added and what it removed.</p>
+        <p>A reader never lists the data folders to decide what is in the table; it reads the log. That is why the DELETE in the build-along can take the table from 780 rows to 570 without anyone seeing a half-finished state, and why both day folders are still on disk afterwards: files the DELETE replaced are removed from the table by the log, not necessarily from the folder. It is also why you should never drop Parquet files into a Delta table's folder by hand and expect them to appear. If the log does not mention them, they are not in the table.</p>
+        <p>For Brackenmoor this is the difference between <code>Files</code> and <code>Tables</code> in Part 1. A Parquet file uploaded to <code>Files</code> is just a file. A table in <code>Tables</code> is a log plus the files it names, and only that shape shows up in the SQL analytics endpoint.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Time travel in one line<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Because older log entries are kept, you can read the table as it was. In the Python <code>deltalake</code> package that is one argument: <code>DeltaTable(root, version=1)</code>. The build-along does exactly this and gets 780 rows back, while the current version reads 570. In Spark the same idea is written as <code>VERSION AS OF</code> in SQL. Use it to answer "what did the report see yesterday", to compare before and after a fix, or to recover rows a DELETE removed by mistake.</p>
+        <p>Time travel has limits that are set by housekeeping: once old files are cleaned up, versions that point at them cannot be read any more. Retention settings, VACUUM, OPTIMIZE and the rest of Delta in depth belong to <a href="https://phoebefu6.github.io/learn-databricks-with-phoebe/">learn-databricks ↗</a>; these pages stop at the shape.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The row count that changed under the report.</strong> A clinic manager notices Monday's appointment total is lower than the figure she quoted on Friday and asks who changed the data. In a plain folder of Parquet files that question has no good answer. In a Delta table the log does: one commit on Saturday was a DELETE of cancelled bookings, and reading the version before it reproduces Friday's number exactly. The story is a constructed composite; the habit is to answer "what changed" from the table's history before anyone opens a file.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-3">
+    <div class="section-kicker">
+      <span class="klabel">Part 3 · covers shortcuts and the SQL analytics endpoint</span>
+      <h2>Point at the lake, then read it with SQL</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">Brackenmoor already has a lake in <code>bmlakeprod</code>. The lakehouse does not need its own copy of it. OneLake shortcuts are "objects in OneLake that point to other storage locations", and they behave like symbolic links: the folder appears in the lakehouse, the bytes stay where they are. Then the SQL analytics endpoint lets anyone with T-SQL habits read the Delta tables, and only read them.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 396" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Top: in OneLake, workspace clinic-ops, lakehouse bm-lakehouse holds Files/curated as a shortcut, highlighted, a pointer that holds no data; reads go through it to the curated container in bmlakeprod, which holds the only copy of the bytes. Below it, the alternative, a copy pipeline, makes a second copy that must be secured and kept in step. Bottom: SELECT queries go into the SQL analytics endpoint, drawn dark and marked read-only, and are answered; INSERT, UPDATE and DELETE are refused at the endpoint. Writes reach Tables through Spark notebooks or pipelines.">
+        <defs>
+          <filter id="b5cSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="63" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b5cHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="b5cAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b5cH { font: 800 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b5cL { font: 600 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b5cS { font: 400 11px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+          .b5cW { font: 800 12px Inter, "Segoe UI", sans-serif; fill: #FFFFFF; }
+          .b5cA { font: 700 11px Inter, "Segoe UI", sans-serif; fill: #003E73; }
+          .b5cN { font: 400 12px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="b5cH" x="30" y="26">A SHORTCUT POINTS AT THE DATA; THE SQL ENDPOINT ONLY READS IT</text>
+
+        <g filter="url(#b5cSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="30" y="44" width="380" height="200" rx="10" transform="rotate(-0.4 220 144)" fill="#EFF6FC"/>
+          <rect x="50" y="84" width="250" height="52" rx="6" transform="rotate(-1.5 175 110)" fill="#FFB900"/>
+          <rect x="50" y="150" width="250" height="52" rx="6" transform="rotate(1 175 176)" fill="#FFFFFF"/>
+          <rect x="560" y="44" width="290" height="200" rx="10" transform="rotate(0.4 705 144)" fill="#FFFFFF"/>
+          <rect x="576" y="84" width="258" height="52" rx="6" transform="rotate(-0.8 705 110)" fill="url(#b5cHc)"/>
+          <path d="M304 110 L570 110" marker-end="url(#b5cAr)"/>
+          <rect x="60" y="282" width="200" height="60" rx="8" transform="rotate(-1 160 312)" fill="#FFFFFF"/>
+          <rect x="330" y="282" width="220" height="60" rx="8" transform="rotate(0.8 440 312)" fill="#003E73" stroke="#003E73"/>
+          <rect x="620" y="282" width="230" height="60" rx="8" transform="rotate(1.2 735 312)" fill="#FEF2F2" stroke="#991B1B"/>
+          <path d="M264 300 L324 300" marker-end="url(#b5cAr)"/>
+          <path d="M616 326 L556 326" marker-end="url(#b5cAr)"/>
+        </g>
+
+        <text class="b5cL" x="46" y="68">OneLake · clinic-ops / bm-lakehouse</text>
+        <text class="b5cL" x="64" y="106">Files/curated (shortcut)</text>
+        <text class="b5cL" x="64" y="124">a pointer, holds no data</text>
+        <text class="b5cL" x="64" y="172">the alternative: a copy job</text>
+        <text class="b5cS" x="64" y="190">a second copy to secure and sync</text>
+        <text class="b5cS" x="46" y="226">both show up as folders under Files/</text>
+
+        <text class="b5cA" x="420" y="100">reads go through</text>
+
+        <text class="b5cL" x="576" y="68">bmlakeprod (ADLS Gen2)</text>
+        <text class="b5cS" x="576" y="156">curated/appointments/...</text>
+        <text class="b5cS" x="576" y="174">the only copy of the bytes</text>
+        <text class="b5cS" x="576" y="192">its own RBAC still applies</text>
+
+        <text class="b5cH" x="30" y="270">THE SQL ANALYTICS ENDPOINT OF bm-lakehouse</text>
+        <text class="b5cL" x="76" y="306">SELECT queries</text>
+        <text class="b5cS" x="76" y="324">answered from Delta tables</text>
+        <text class="b5cW" x="346" y="306">SQL analytics endpoint</text>
+        <text class="b5cW" x="346" y="326">read-only</text>
+        <text class="b5cL" x="636" y="306">INSERT, UPDATE, DELETE</text>
+        <text class="b5cS" x="636" y="324">refused at the endpoint</text>
+
+        <text class="b5cS" x="30" y="364">Writes reach Tables through Spark notebooks or pipelines, never through the endpoint.</text>
+        <text class="b5cN" x="30" y="386">Sources: OneLake shortcuts and Lakehouse overview, Microsoft Learn, read 7 December 2026.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the yellow shortcut is the habit: one copy of the bytes, in the lake, reached from Fabric</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Shortcut before copy<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>OneLake shortcuts lists the targets a shortcut can point at outside OneLake: ADLS Gen2, Azure Blob, Amazon S3 and S3 compatible storage, Google Cloud Storage, Dataverse, Iceberg, OneDrive and SharePoint. For Brackenmoor the obvious one is <code>bmlakeprod/curated</code>. Create the shortcut under <code>Files</code> and the folder appears in <code>bm-lakehouse</code>; nothing is copied, so the next nightly load into <code>curated</code> is visible in Fabric the moment it lands. The page also mentions shortcut caching, from 1 to 28 days, and a ceiling of 100,000 shortcuts per item, which you will not meet in the trial.</p>
+        <p>Make it a habit to ask "can this be a shortcut?" before anyone builds a copy job. A copy is a second place to secure, a second bill line, and a second answer when the two drift apart. Copy when you have a reason, such as reshaping the data into Delta tables, not by default.</p>
+        <p>One honest line for Brackenmoor: a shortcut to <code>curated</code> is not the same decision as a shortcut to <code>phi</code>. Who can see patient data through a Fabric workspace, and how the lake's own RBAC from builder session 2 interacts with it, is an access design question for the data owner. The concepts live in <a href="https://phoebefu6.github.io/learn-data-access-control-with-phoebe/">learn-data-access-control ↗</a>; these pages make no compliance claim either way.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Writes go through Spark or pipelines, not the endpoint<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Lakehouse overview describes the SQL analytics endpoint as auto-generated and "read-only", and only Delta tables appear in it. That is the whole rule, and it explains two common surprises. First, an analyst opens the endpoint, writes an <code>UPDATE</code> to fix a clinic name, and it fails: the endpoint is for reading. Second, a Parquet or CSV file sitting in <code>Files</code> does not show up as a table, because it is not Delta and not in <code>Tables</code>.</p>
+        <p>So changes come in through the other doors of the lakehouse: a Spark notebook that writes a Delta table, or a pipeline that loads one. Session 6 builds that second door. How to design pipelines well, retries, idempotency, scheduling, belongs to <a href="https://phoebefu6.github.io/learn-data-pipelines-with-phoebe/">learn-data-pipelines ↗</a>.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The copy that kept last month's mistake.</strong> A team copies <code>curated</code> into its lakehouse every night so reports load fast. One week a bad clinic mapping is fixed at the source, and the fix never reaches the copy because the copy job had quietly failed after a credential change. For three weeks the dashboard and the lake disagree, and both are "official". The story is a constructed composite; with a shortcut there would have been one copy, and the fix would have shown up the next time anyone looked.</p>
+    </div>
+  </section>
+
+  <section class="section" id="demo-1">
+    <div class="section-kicker">
+      <span class="klabel">Build-along</span>
+      <h2>A Delta table and its three versions</h2>
+      <span class="tag demo">★ 22 min · everyone builds</span>
+    </div>
+    <p class="lede">The laptop half writes the exact table shape a Fabric lakehouse stores, using the Python <code>deltalake</code> package and no Spark at all. The script writes constructed appointments for 1 November, appends 2 November, deletes the cancelled rows, then prints the history, reads version 1 back, and lists the log and data folders. The output is pasted from a real run of exactly this code. The Fabric half, creating the lakehouse, loading a table, adding the shortcut and querying the endpoint, is shown and needs the trial.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 310" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The real run of b5_delta.py as a version history. Three commits left to right: v0 WRITE with log file 00000000000000000000.json, v1 WRITE with 00000000000000000001.json, and v2 DELETE with 00000000000000000002.json, highlighted as the current version. Bars show rows: 780 rows read back at version 1, 570 rows now at version 2; the row count at version 0 was not printed. Data folders on disk: day=2026-11-01 and day=2026-11-02.">
+        <defs>
+          <filter id="b5dSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="69" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b5dHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="b5dAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b5dH { font: 800 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b5dL { font: 600 12px Inter, "Segoe UI", sans-serif; fill: #201F1E; }
+          .b5dS { font: 400 11px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+          .b5dV { font: 800 18px Inter, "Segoe UI", sans-serif; fill: #003E73; }
+          .b5dA { font: 700 11px Inter, "Segoe UI", sans-serif; fill: #003E73; }
+          .b5dN { font: 400 12px Inter, "Segoe UI", sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="b5dH" x="30" y="26">WHAT b5_delta.py LEFT IN Tables/appointments (REAL RUN)</text>
+
+        <g filter="url(#b5dSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="40" y="44" width="230" height="56" rx="8" transform="rotate(-1 155 72)" fill="#FFFFFF"/>
+          <rect x="320" y="44" width="230" height="56" rx="8" transform="rotate(0.8 435 72)" fill="#FFFFFF"/>
+          <rect x="600" y="44" width="250" height="56" rx="8" transform="rotate(-0.8 725 72)" fill="#FFB900"/>
+          <path d="M274 72 L314 72" marker-end="url(#b5dAr)"/>
+          <path d="M554 72 L594 72" marker-end="url(#b5dAr)"/>
+          <rect x="395" y="130" width="80" height="102" rx="4" transform="rotate(-0.5 435 181)" fill="url(#b5dHc)"/>
+          <rect x="685" y="158" width="80" height="74" rx="4" transform="rotate(0.5 725 195)" fill="url(#b5dHc)"/>
+          <path d="M40 234 L850 234"/>
+        </g>
+
+        <text class="b5dL" x="54" y="66">v0  WRITE</text>
+        <text class="b5dS" x="54" y="86">00000000000000000000.json</text>
+        <text class="b5dL" x="334" y="66">v1  WRITE</text>
+        <text class="b5dS" x="334" y="86">00000000000000000001.json</text>
+        <text class="b5dL" x="614" y="66">v2  DELETE, current</text>
+        <text class="b5dL" x="614" y="86">00000000000000000002.json</text>
+
+        <text class="b5dS" x="155" y="190" text-anchor="middle">row count not printed</text>
+        <text class="b5dV" x="435" y="122" text-anchor="middle">780</text>
+        <text class="b5dV" x="725" y="150" text-anchor="middle">570</text>
+        <text class="b5dA" x="435" y="252" text-anchor="middle">rows at version 1, read by time travel</text>
+        <text class="b5dA" x="725" y="252" text-anchor="middle">rows now</text>
+
+        <text class="b5dS" x="30" y="280">data folders on disk: day=2026-11-01, day=2026-11-02</text>
+        <text class="b5dN" x="30" y="300">All values are the real output; 210 rows removed by the DELETE is derived, 780 minus 570.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the yellow commit is the table you query today; the hatched bar on its left is still one argument away</figcaption>
+    </figure>
+
+    <div class="steps">
+      <div class="step">
+        <p><strong>Reuse the builder environment from session 1.</strong> If you built the <code>.venv</code> in builder session 1, activate it and you already have both packages. If you are starting fresh, this is the part of that setup tonight needs. Make a new folder for tonight's run; the script creates <code>bm-lakehouse/</code> next to itself and deletes it again on every run.</p>
+        <div class="prompt-box good"><span class="label">★ Step 1 · setup, from builder session 1 (verified 7 December 2026, Python 3.11)</span>python -m venv .venv &amp;&amp; . .venv/bin/activate
+pip install deltalake==1.7.0 pyarrow==26.0.1</div>
+      </div>
+      <div class="step">
+        <p><strong>Set up the table path and a batch of constructed rows.</strong> Save steps 2 to 4 as one file, <code>b5_delta.py</code>. The root mirrors a lakehouse: managed tables live under <code>Tables/</code>. Each batch is one day of constructed appointments with a fixed seed, so your run matches this one.</p>
+        <div class="prompt-box good"><span class="label">★ Step 2 · b5_delta.py, part 1 of 3</span># Builder session 5: the table shape a Fabric lakehouse stores, written on a laptop with deltalake.
+# Needs: pip install deltalake==1.7.0 pyarrow==26.0.1   Data: CONSTRUCTED, fixed seed.
+import os, json, shutil, random
+import pyarrow as pa
+from deltalake import DeltaTable, write_deltalake
+
+root = "bm-lakehouse/Tables/appointments"          # a lakehouse keeps managed tables under Tables/
+shutil.rmtree("bm-lakehouse", ignore_errors=True)
+rng = random.Random(1207)
+def batch(day, n):
+    return pa.table({"appointment_id": [day * 10000 + i for i in range(n)],
+                     "clinic_id": [rng.choice(["north", "harbour", "moorside"]) for _ in range(n)],
+                     "day": [f"2026-11-{day:02d}"] * n,
+                     "status": [rng.choice(["attended", "attended", "no_show", "cancelled"]) for _ in range(n)]})</div>
+      </div>
+      <div class="step">
+        <p><strong>Make three commits.</strong> The first write creates the table partitioned by <code>day</code>; the second appends the next day; the DELETE removes every cancelled appointment. Each call adds one JSON file to <code>_delta_log</code>.</p>
+        <div class="prompt-box good"><span class="label">★ Step 3 · b5_delta.py, part 2 of 3</span>write_deltalake(root, batch(1, 400), partition_by=["day"])                 # version 0
+write_deltalake(root, batch(2, 380), partition_by=["day"], mode="append")  # version 1
+dt = DeltaTable(root)
+dt.delete("status = 'cancelled'")                                         # version 2</div>
+      </div>
+      <div class="step">
+        <p><strong>Read the history, time travel to version 1, and look at the folder.</strong> <code>history()</code> reads the log; <code>DeltaTable(root, version=1)</code> opens the table as it was before the DELETE; the last two lines list what is physically on disk.</p>
+        <div class="prompt-box good"><span class="label">★ Step 4 · b5_delta.py, part 3 of 3</span>print("version", dt.version(), "rows now", dt.to_pyarrow_dataset().count_rows())
+for h in sorted(dt.history(), key=lambda h: h["version"]):
+    print("  v%d %s" % (h["version"], h["operation"]))
+print("rows at version 1:", DeltaTable(root, version=1).to_pyarrow_dataset().count_rows())
+print("log files:", sorted(f for f in os.listdir(root + "/_delta_log") if f.endswith(".json")))
+print("data folders:", sorted(d for d in os.listdir(root) if d.startswith("day=")))</div>
+      </div>
+      <div class="step">
+        <p><strong>Run it and compare with this real output.</strong> Three versions, three log files, two data folders, and the past still readable: 780 rows at version 1 against 570 now. The values match exactly with deltalake 1.7.0 and pyarrow 26.0.1 and the fixed seed.</p>
+        <div class="prompt-box good"><span class="label">★ Step 5 · python b5_delta.py (real output)</span>version 2 rows now 570
+  v0 WRITE
+  v1 WRITE
+  v2 DELETE
+rows at version 1: 780
+log files: ['00000000000000000000.json', '00000000000000000001.json', '00000000000000000002.json']
+data folders: ['day=2026-11-01', 'day=2026-11-02']</div>
+      </div>
+      <div class="step">
+        <p><strong>Start the trial and create the lakehouse.</strong> Shown, needs the Fabric trial. Sign in to Fabric, start the trial from your account menu, and note the date. Then create a workspace called <code>clinic-ops</code> on the trial capacity and a lakehouse called <code>bm-lakehouse</code> inside it.</p>
+        <div class="prompt-box good"><span class="label">★ Shown, needs the Fabric trial · create the workspace and lakehouse</span>1. Fabric portal &gt; account manager &gt; Start trial. Write down the start date and the date 74 days later (60 days plus 14).
+2. Workspaces &gt; New workspace &gt; name: clinic-ops &gt; license mode: Trial.
+3. In clinic-ops: New item &gt; Lakehouse &gt; name: bm-lakehouse.</div>
+        <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · what you see</span>A lakehouse explorer with two folders, Tables and Files, both empty, and next to the lakehouse in the workspace list a second item of type SQL analytics endpoint with the same name. No default semantic model appears. The capacity shown on the workspace settings is either F4 or F64, depending on your tenant.</div>
+      </div>
+      <div class="step">
+        <p><strong>Load your table, add the shortcut, query the endpoint.</strong> Shown, needs the Fabric trial. Upload the <code>appointments</code> folder from your laptop into <code>Files</code>, then load it into <code>Tables</code> from a notebook. The shortcut needs a storage account you can reach, such as the one from builder session 1's optional step, and a role that lets you read it.</p>
+        <div class="prompt-box good"><span class="label">★ Shown, needs the Fabric trial · notebook cell, load into Tables</span># in a notebook attached to bm-lakehouse; the folder was uploaded to Files/appointments
+df = spark.read.format("delta").load("Files/appointments")
+df.write.format("delta").mode("overwrite").saveAsTable("appointments")</div>
+        <div class="prompt-box good"><span class="label">★ Shown, needs the Fabric trial · create the shortcut, then query the endpoint</span>Lakehouse explorer &gt; Files &gt; ... &gt; New shortcut &gt; Azure Data Lake Storage Gen2
+  URL: https://&lt;your-account&gt;.dfs.core.windows.net   path: /curated   name: curated
+
+-- in the SQL analytics endpoint of bm-lakehouse
+SELECT clinic_id, status, COUNT(*) AS appointments
+FROM appointments
+GROUP BY clinic_id, status
+ORDER BY clinic_id, status;</div>
+        <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · the shape of the reply</span>The table appointments appears under Tables with a Delta marker. The shortcut appears as Files/curated with a link icon, listing the folders that exist in your storage account. The query returns one row per clinic and status, with three columns: clinic_id, status and appointments. If you loaded the folder from tonight's run, the counts across all rows add up to the current version of your table.</div>
+      </div>
+    </div>
+
+    <div class="callout tip">
+      <p><strong>Before you leave the trial running.</strong> The trial is free, but it is not forever: write the end date and the end of the 14-day grace period where your team will see them. When the trial ends, anything that lives only in <code>bm-lakehouse</code> is on a clock. What a paid capacity costs per hour, and how smoothing spreads the bill, is the subject of leader session 6 and builder session 8 (<a href="b8-the-rbac-and-capacity-bench.html#bench">the capacity bench</a>).</p>
+    </div>
+
+    <div class="prompt-box bad"><span class="label">✗ The habit that makes the trial a single point of failure</span>Files/appointments_cleaned_FINAL.parquet      (exists only in the trial)
+Files/appointments_cleaned_FINAL (2).parquet  (and a second copy, also only here)
+UPDATE appointments SET clinic_id = 'harbour' ... (run against the read-only endpoint)</div>
+  </section>
+
+  <section class="section" id="exercise">
+    <div class="section-kicker">
+      <span class="klabel">Homework</span>
+      <h2>Before session 6</h2>
+      <span class="tag exercise">30 min</span>
+    </div>
+    <ol>
+      <li><strong>Read the log yourself.</strong> Open <code>_delta_log/00000000000000000002.json</code> in a text editor. Find the lines that remove files and the lines that add them. Which day folders did the DELETE touch, and why does the folder listing still show both?</li>
+      <li><strong>Add a fourth version.</strong> Append a batch for 3 November with <code>batch(3, 200)</code>, rerun the history, and read version 2 with time travel. Write down the row counts your run prints for version 2 and version 3.</li>
+      <li><strong>Write Brackenmoor's shortcut decision.</strong> One paragraph: which containers of <code>bmlakeprod</code> get a shortcut into <code>clinic-ops</code>, which never do because of <code>phi</code>, and who has to agree.</li>
+      <li><strong>Put the trial dates on a calendar.</strong> If you started the trial, add the end date and the end of the 14-day grace period. If you did not, read the Fabric trial page and note which capacity size your tenant would get.</li>
+    </ol>
+  </section>
+
+  <section class="section" id="quiz">
+    <div class="section-kicker">
+      <span class="klabel">Check yourself</span>
+      <h2>Three questions</h2>
+    </div>
+    <p>Clear all three and builder session 5 gets stamped in your passport.</p>
+
+    <div class="quiz-q" data-answer="2">
+      <p class="qtext">1 · How long does the Fabric trial give you free access, according to the trial page updated 3 December 2026?</p>
+      <button class="qopt" type="button">A · 14 days</button>
+      <button class="qopt" type="button">B · 30 days</button>
+      <button class="qopt" type="button">C · 60 days, on an F4 or F64 capacity, with content kept 14 days after it ends</button>
+      <button class="qopt" type="button">D · 12 months, like the Azure free services</button>
+      <p class="qwhy">The trial page says "free access for 60 days" on an F4 or F64 capacity. The 14 days is the grace period for your content after the trial ends, not the trial itself.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="0">
+      <p class="qtext">2 · An analyst tries to fix a clinic name with an UPDATE in the lakehouse's SQL analytics endpoint. What happens?</p>
+      <button class="qopt" type="button">A · It fails: the endpoint is read-only, so changes go through Spark notebooks or pipelines</button>
+      <button class="qopt" type="button">B · It works and writes a new Delta version</button>
+      <button class="qopt" type="button">C · It works only on the trial capacity</button>
+      <button class="qopt" type="button">D · It writes the change back to bmlakeprod through the shortcut</button>
+      <p class="qwhy">Lakehouse overview calls the auto-generated SQL analytics endpoint "read-only", and only Delta tables appear in it.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="3">
+      <p class="qtext">3 · In the real build-along run, how many rows did the table have at version 1, and how many after the DELETE?</p>
+      <button class="qopt" type="button">A · 400 at version 1, 400 now: a DELETE does not change the row count until VACUUM</button>
+      <button class="qopt" type="button">B · 570 at version 1, 780 now</button>
+      <button class="qopt" type="button">C · 780 at both: time travel always reads the newest version</button>
+      <button class="qopt" type="button">D · 780 at version 1, 570 now</button>
+      <p class="qwhy">The output reads "rows at version 1: 780" and "version 2 rows now 570". Version 1 is still readable because the log keeps it; the DELETE is version 2.</p>
+    </div>
+
+    <p class="quiz-score"></p>
+  </section>
+
+  <section class="section" id="official">
+    <div class="section-kicker">
+      <span class="klabel">Sources covered</span>
+      <h2>What this session teaches, and where it came from</h2>
+    </div>
+    <div class="covered">
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Trial: 60 days, F4 or F64, 1 TB, no Copilot or AI, 14 days after expiry, new tenants may get F4</span><span class="note">Fabric trial, Microsoft Learn, updated 3 December 2026, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">The older "Trial 64" line, taught as a disagreement</span><span class="note">Microsoft Fabric licenses, Microsoft Learn, updated 10 November 2026, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Lakehouse Tables and Files, read-only SQL analytics endpoint, no default semantic model since 5 September 2025</span><span class="note">Lakehouse overview, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Shortcuts as pointers, external targets, caching, per-item limit</span><span class="note">OneLake shortcuts, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">One OneLake per tenant, Delta Parquet or Iceberg, SaaS, no Azure account needed</span><span class="note">OneLake overview and What is Microsoft Fabric, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">The build-along output</span><span class="note">Real run, Python 3.11, deltalake 1.7.0, pyarrow 26.0.1, seed 1207</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">Starting the trial, creating the lakehouse, loading Tables, the shortcut and the endpoint query</span><span class="note">Shown, needs the Fabric trial; not run here, outputs described by shape only</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">Brackenmoor Clinics, its appointments and the three stories</span><span class="note">Constructed</span></div>
+    </div>
+    <p class="mono" style="margin-top:14px">Every fact on this page, and its verification tier, is recorded in the course's source map.</p>
+  </section>
+
+  <section class="cheat" id="cheatsheet">
+    <h3>Builder session 5 cheat sheet <span>· pin this</span></h3>
+    <div class="grid-2">
+      <div class="cheat-item"><b>Trial</b><span>60 days free, F4 or F64, up to 1 TB OneLake, no Copilot or AI. Content kept 14 days after it ends.</span></div>
+      <div class="cheat-item"><b>Lakehouse</b><span><code>Tables</code> for Delta tables, <code>Files</code> for anything else. No default semantic model since 5 September 2025.</span></div>
+      <div class="cheat-item"><b>Delta table</b><span>Parquet files plus <code>_delta_log</code>. One numbered JSON per commit. The log decides what is in the table.</span></div>
+      <div class="cheat-item"><b>Time travel</b><span><code>DeltaTable(root, version=1)</code> in Python, <code>VERSION AS OF</code> in Spark SQL. Real run: 780 then, 570 now.</span></div>
+      <div class="cheat-item"><b>Shortcut</b><span>A pointer into ADLS Gen2, S3, GCS and more. No copy, so no drift. Ask "shortcut?" before "copy job?".</span></div>
+      <div class="cheat-item"><b>SQL endpoint</b><span>Auto-generated, read-only, Delta tables only. Writes go through Spark notebooks or pipelines.</span></div>
+    </div>
+  </section>
+
+  <div class="callout next">
+    <span class="nx-pill">Next session</span>
+    <p>Something has to fill <code>Tables</code> every night. Builder session 6 puts two answers side by side, a Data Factory pipeline and a small Azure Function, runs the Function locally, and asks which one Brackenmoor should own.</p>
+  </div>
+
+  <footer class="pagefoot">
+    <span>Builder session 5 of 8 · learn-azure-with-phoebe · by Phoebe Fu &nbsp;·&nbsp; 📚 <a href="https://phoebefu6.github.io/learn-with-phoebe/">Learn with Phoebe ↗</a></span>
+    <span><a href="b4-azure-sql-and-cosmos-db-by-hand.html">← Prev: Azure SQL and Cosmos DB by hand</a> &nbsp;·&nbsp; <a href="b6-data-factory-or-a-function.html">Next: Data Factory or a Function →</a></span>
+  </footer>
+
+</main>
+
+<script src="../assets/app.js?v=3"></script>
+</body>
+</html>

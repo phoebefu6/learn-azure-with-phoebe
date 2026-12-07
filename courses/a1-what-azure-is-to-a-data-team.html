@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- social:start -->
+<meta name="description" content="Leader session 1 of 6. What Azure actually is to a data team: the tenant, management groups, subscriptions and resource groups, where billing and access meet, regions and availability zones, and the meters a data platform runs on.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Learn with Phoebe">
+<meta property="og:title" content="What Azure is to a data team - learn azure with phoebe">
+<meta property="og:description" content="Leader session 1 of 6. The subscription is where billing and access meet. Fabric F64 is 11.52 USD an hour at 0.18 USD per CU hour; re-verify before delivery.">
+<meta property="og:url" content="https://phoebefu6.github.io/learn-azure-with-phoebe/courses/a1-what-azure-is-to-a-data-team.html">
+<meta property="og:image" content="https://phoebefu6.github.io/learn-azure-with-phoebe/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="What Azure is to a data team - learn azure with phoebe">
+<meta name="twitter:description" content="Leader session 1 of 6. The scope tree, regions and zones, the cross-cloud name map and the meters.">
+<meta name="twitter:image" content="https://phoebefu6.github.io/learn-azure-with-phoebe/assets/og-cover.png">
+<!-- social:end -->
+<title>Leader session 1 · What Azure is to a data team - learn azure with phoebe</title>
+<link rel="stylesheet" href="../assets/style.css?v=6">
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="wrap">
+    <span class="crumb"><a href="../index.html">learn-azure-with-phoebe</a> / Leader session 1 of 6</span>
+    <button class="btn" id="toggle-all" type="button">Expand all</button>
+    <button class="btn primary" id="zoom-toggle" type="button">Projector zoom: off</button>
+  </div>
+</div>
+
+<header class="masthead">
+  <div class="wrap">
+    <div class="eyebrow">Learn Azure with Phoebe · Leader track · Session 1 of 6</div>
+    <h1>What Azure is to a <span class="accent">data team</span></h1>
+    <p class="sub">The Azure portal lists hundreds of services. A data team lives in a handful of them, and almost every decision a data leader signs off on comes back to three questions: which subscription the work lives in, who may touch it, and which meter runs while somebody uses it. Tonight we draw the map: the Microsoft Entra ID (formerly Azure Active Directory) tenant at the top, the scopes that hang below it, where your bytes physically sit, the few services a data platform is built from, and the meters behind the bill.</p>
+    <div class="chip-row">
+      <span class="chip level">🟢 Foundations</span>
+      <span class="chip audience">Data and AI leaders, managers, architects</span>
+      <span class="chip audience">No code, no account</span>
+      <span class="chip time">45 min</span>
+    </div>
+    <div class="agenda">
+      <span class="a1" style="flex:1">0-3 · Welcome</span>
+      <span class="a2" style="flex:4">3-18 · Scopes, regions, services, meters</span>
+      <span class="a3" style="flex:5">18-40 · Build-along: your scope tree on one sheet</span>
+      <span class="a4" style="flex:1">40-45 · Q&amp;A</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="section" id="intro">
+    <div class="section-kicker">
+      <span class="klabel">Part 0</span>
+      <h2>Where we start</h2>
+    </div>
+    <p class="lede">Most Azure introductions open the portal and click through tiles. A data leader needs a different first sentence: Azure is a tree of scopes, with the Entra ID tenant on top, management groups and subscriptions in the middle, and resource groups and resources at the leaves, and the subscription is where the bill and the access meet. Once that sentence is clear, the six leader sessions are details of it: identity at the front door, who can do what and where, where the data lives, Fabric in one picture, and the bill behind every choice. The eight builder sessions do the same work by hand on a free account, the Fabric trial and a laptop, from a storage layout to Microsoft Foundry (formerly Azure AI Foundry). Every page runs on Brackenmoor Clinics, a constructed network of outpatient clinics moving its appointments, billing and lab-result data onto Azure.</p>
+
+    <div class="legend">
+      <span class="pill">🎫 Clear all three quiz questions to stamp your passport</span>
+      <span class="pill">Live = presented in the 45 minutes</span>
+      <span class="pill">Self-study = the full depth, after class</span>
+      <span class="pill">★ Build-along = you make the artifact</span>
+    </div>
+
+    <div class="callout win">
+      <p><strong>★ What you walk out with tonight.</strong> A one-page scope tree of your Azure estate, or the one you would build, with every subscription tagged by who pays, who owns it and which meter it runs on, and one sentence to repeat in every budget meeting: Fabric F64 is 11.52 USD an hour at 0.18 USD per CU hour (East US pay-as-you-go, Azure Retail Prices API, 7 December 2026; re-verify before delivery).</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-1">
+    <div class="section-kicker">
+      <span class="klabel">Part 1 · covers the four scope levels, management groups and subscriptions</span>
+      <h2>A tree of scopes with the bill in the middle</h2>
+      <span class="tag concept">6 min live</span>
+    </div>
+    <p class="lede">Azure Resource Manager names four levels of scope: management group, subscription, resource group and resource. Above all four sits the Entra ID tenant, and Microsoft's own wording ties the two together: "Each subscription is associated with a Microsoft Entra directory." Storage accounts, databases and AI deployments live inside resource groups, resource groups live inside subscriptions, and an access assignment made at any level reaches everything below it. For a data team that makes the subscription the box you budget, secure and hand to an owner.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 452" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The scope tree of the constructed Brackenmoor Clinics. At the top the Entra ID tenant brackenmoor.example, then the Tenant root group, which no one has default access to. Below it three management groups: platform, data and sandbox. Under data sit two subscriptions, bm-data-prod and bm-bi-prod; under sandbox sits bm-data-dev. Under bm-data-prod sit three resource groups, rg-lake, rg-sql and rg-ai; under bm-data-dev sits its own rg-lake. Under the production rg-lake sits the storage account bmlakeprod with containers raw, curated and phi. A thick arrow down the left side says assignments flow down. bm-data-prod is highlighted.">
+        <defs>
+          <filter id="a1aSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="11" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a1aHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a1aAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a1aH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a1aL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a1aS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+          .a1aW { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #FFFFFF; }
+          .a1aA { font: 700 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #003E73; }
+          .a1aN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="a1aH" x="30" y="26">BRACKENMOOR CLINICS (CONSTRUCTED): ONE TENANT, ONE ROOT, THREE MANAGEMENT GROUPS</text>
+
+        <g filter="url(#a1aSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="290" y="44" width="300" height="34" rx="8" transform="rotate(-0.5 440 61)" fill="#003E73" stroke="#003E73"/>
+          <path d="M440 80 L440 94"/>
+          <rect x="330" y="96" width="220" height="32" rx="8" transform="rotate(0.5 440 112)" fill="#EFF6FC"/>
+          <path d="M440 130 L440 144 M150 144 L730 144 M150 144 L150 158 M440 144 L440 158 M730 144 L730 158"/>
+          <rect x="75" y="160" width="150" height="32" rx="8" transform="rotate(0.6 150 176)" fill="#EFF6FC"/>
+          <rect x="365" y="160" width="150" height="32" rx="8" transform="rotate(-0.6 440 176)" fill="#EFF6FC"/>
+          <rect x="655" y="160" width="150" height="32" rx="8" transform="rotate(0.5 730 176)" fill="#EFF6FC"/>
+          <path d="M440 194 L440 208 M330 208 L550 208 M330 208 L330 222 M550 208 L550 222 M730 194 L730 222"/>
+          <rect x="245" y="224" width="170" height="34" rx="8" transform="rotate(-0.8 330 241)" fill="#FFB900"/>
+          <rect x="465" y="224" width="170" height="34" rx="8" transform="rotate(0.7 550 241)" fill="#FFFFFF"/>
+          <rect x="645" y="224" width="170" height="34" rx="8" transform="rotate(-0.6 730 241)" fill="#FFFFFF"/>
+          <path d="M330 260 L330 274 M230 274 L430 274 M230 274 L230 288 M330 274 L330 288 M430 274 L430 288 M730 260 L730 288"/>
+          <rect x="185" y="290" width="90" height="30" rx="6" transform="rotate(1.5 230 305)" fill="#FFFFFF"/>
+          <rect x="285" y="290" width="90" height="30" rx="6" transform="rotate(-1.2 330 305)" fill="#FFFFFF"/>
+          <rect x="385" y="290" width="90" height="30" rx="6" transform="rotate(1 430 305)" fill="#FFFFFF"/>
+          <rect x="685" y="290" width="90" height="30" rx="6" transform="rotate(-1.4 730 305)" fill="#FFFFFF"/>
+          <path d="M230 322 L230 340"/>
+          <rect x="160" y="342" width="140" height="40" rx="6" fill="url(#a1aHc)"/>
+          <path d="M30 64 L30 400" stroke="#0078D4" stroke-width="4" marker-end="url(#a1aAr)"/>
+        </g>
+
+        <text class="a1aA" x="42" y="56">assignments flow down</text>
+        <text class="a1aW" x="314" y="66">Entra ID tenant brackenmoor.example</text>
+        <text class="a1aL" x="384" y="117">Tenant root group</text>
+        <text class="a1aS" x="562" y="117">no one has default access</text>
+        <text class="a1aL" x="91" y="181">MG platform</text>
+        <text class="a1aL" x="381" y="181">MG data</text>
+        <text class="a1aL" x="671" y="181">MG sandbox</text>
+        <text class="a1aH" x="261" y="246">bm-data-prod</text>
+        <text class="a1aL" x="481" y="246">bm-bi-prod</text>
+        <text class="a1aL" x="661" y="246">bm-data-dev</text>
+        <text class="a1aL" x="200" y="310">rg-lake</text>
+        <text class="a1aL" x="303" y="310">rg-sql</text>
+        <text class="a1aL" x="407" y="310">rg-ai</text>
+        <text class="a1aL" x="700" y="310">rg-lake</text>
+        <text class="a1aS" x="296" y="338">bm-appts</text>
+        <text class="a1aS" x="400" y="338">bm-aoai</text>
+        <text class="a1aS" x="696" y="338">bmlakedev</text>
+        <text class="a1aL" x="170" y="400">bmlakeprod</text>
+        <text class="a1aS" x="170" y="416">containers raw, curated, phi</text>
+
+        <text class="a1aN" x="30" y="438">Yellow is bm-data-prod: the lake's bill and the lake's access both attach here.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - an assignment made on any box reaches every box below it; the bill attaches at the subscriptions</figcaption>
+    </figure>
+
+    <details class="card" open>
+      <summary><span class="mode live">Live</span>Management groups are for policy, subscriptions are for money and access<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Management groups exist to group subscriptions the way your organisation governs them: by environment, by department, by risk. The Management groups overview page sets the limits: "A single directory can support 10,000 management groups", the tree goes "up to six levels of depth", and "This limit doesn't include the root level or the subscription level." "Each management group and subscription can support only one parent." At the top sits the root, named "Tenant root group", which "can't be moved or deleted", and new subscriptions land under it by default. The line most leaders do not expect: "No one has default access to the root management group."</p>
+        <p>Subscriptions are where the money and the access meet. In Microsoft's words, subscriptions "help you organize access to Azure resources. They also help you control how resource usage is reported, billed, and paid for." The practical rule for a data leader: one subscription per environment per major workload is a sane default, because the subscription is the smallest box you can budget and govern as a whole. Brackenmoor has three for its data work: the lake in production, the BI workloads, and a development sandbox. The prod lake holds a container named <code>phi</code> with sensitive patient data, which is exactly why its place in the tree matters: everything assigned above it is inherited by it.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>A resource group is a lifecycle, not a folder<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>A resource group looks like a folder in the portal, but it behaves like a shared fate. The Azure Resource Manager overview is plain about it: "Each resource can exist in only one resource group", and deleting a resource group deletes the resources inside it. The group also stores metadata about its resources, so its own location matters. The useful test is therefore not "do these things belong together on a diagram?" but "would we create, change and delete these together?". Brackenmoor keeps the lake, the SQL database and the AI deployment in three groups for that reason: retiring the letter-summary pilot in <code>rg-ai</code> must never take <code>bmlakeprod</code> with it.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The one subscription for everything.</strong> A pattern repeated across many first Azure moves: every team's work lands in one subscription because it already exists and somebody has Owner on it. A year later finance cannot tell the BI capacity's cost from the data science experiments, and the only way to keep a contractor out of one storage account is a pile of hand-made exceptions. Nothing was broken. The tree was never drawn. The story is a constructed composite of a common pattern.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-2">
+    <div class="section-kicker">
+      <span class="klabel">Part 2 · covers regions, availability zones, pairs and the services</span>
+      <h2>Where the bytes sit, and what reads them</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">Every resource you create is placed in a region, and many regions are split into availability zones, which Microsoft describes as "separated groups of datacenters within a region" with "independent power, cooling, and networking". Zones "usually are within 100 kilometers" of each other. A region typically has three zones: the region table on the Availability zones overview page shows three for the regions listed, and East US 2 shows four, so treat three as the usual case rather than a rule. For a data lake the choice that follows is redundancy: zone-redundant storage (ZRS) spreads a storage account across "three or more Azure availability zones", and the Azure Storage redundancy page recommends ZRS for Data Lake workloads.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 336" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Left: one Azure region drawn as an outline holding three availability zones, each a group of datacenters. A storage account, bmlakeprod, set to zone-redundant storage, spans all three zones. Right: five engines that read that one copy of the data, each with its own meter: Microsoft Fabric in CU hours, Azure SQL in vCores, Cosmos DB in request units, Azure Functions in execution seconds, and Microsoft Foundry for models and tools. A dashed outline around everything says every request is checked by Entra ID sign-in and Azure RBAC.">
+        <defs>
+          <filter id="a1bSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="23" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a1bHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a1bAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a1bH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a1bL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a1bS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+          .a1bA { font: 700 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #003E73; }
+          .a1bN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+        </style>
+
+        <g filter="url(#a1bSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="20" y="30" width="840" height="270" rx="22" stroke="#0078D4" stroke-dasharray="8 6"/>
+          <rect x="44" y="60" width="400" height="220" rx="16" transform="rotate(-0.3 244 170)" fill="#FFFFFF"/>
+          <rect x="62" y="100" width="110" height="58" rx="8" transform="rotate(0.8 117 129)" fill="#EFF6FC"/>
+          <rect x="187" y="100" width="110" height="58" rx="8" transform="rotate(-0.8 242 129)" fill="#EFF6FC"/>
+          <rect x="312" y="100" width="110" height="58" rx="8" transform="rotate(0.6 367 129)" fill="#EFF6FC"/>
+          <path d="M117 160 L117 178 M242 160 L242 178 M367 160 L367 178"/>
+          <rect x="62" y="180" width="360" height="40" rx="8" fill="url(#a1bHc)"/>
+          <rect x="500" y="64" width="160" height="46" rx="10" transform="rotate(-0.8 580 87)" fill="#FFB900"/>
+          <rect x="690" y="64" width="160" height="46" rx="10" transform="rotate(0.7 770 87)" fill="#FFFFFF"/>
+          <rect x="500" y="124" width="160" height="46" rx="10" transform="rotate(0.6 580 147)" fill="#FFFFFF"/>
+          <rect x="690" y="124" width="160" height="46" rx="10" transform="rotate(-0.6 770 147)" fill="#FFFFFF"/>
+          <rect x="500" y="184" width="160" height="46" rx="10" transform="rotate(0.5 580 207)" fill="#E5FAFF"/>
+          <path d="M496 92 L430 184" marker-end="url(#a1bAr)"/>
+          <path d="M496 150 L430 196" marker-end="url(#a1bAr)"/>
+          <path d="M496 207 L430 208" marker-end="url(#a1bAr)"/>
+        </g>
+
+        <text class="a1bA" x="40" y="50">every request: Entra ID sign-in, then Azure RBAC</text>
+        <text class="a1bL" x="60" y="86">One Azure region (typically three zones)</text>
+        <text class="a1bL" x="80" y="126">zone 1</text>
+        <text class="a1bL" x="205" y="126">zone 2</text>
+        <text class="a1bL" x="330" y="126">zone 3</text>
+        <text class="a1bS" x="80" y="144">datacenters</text>
+        <text class="a1bS" x="205" y="144">datacenters</text>
+        <text class="a1bS" x="330" y="144">datacenters</text>
+        <text class="a1bL" x="62" y="242">bmlakeprod, ZRS: replicated across the zones</text>
+        <text class="a1bS" x="62" y="260">zones "usually are within 100 kilometers"</text>
+        <text class="a1bL" x="516" y="84">Microsoft Fabric</text>
+        <text class="a1bL" x="516" y="100">CU hours</text>
+        <text class="a1bL" x="706" y="84">Azure SQL</text>
+        <text class="a1bS" x="706" y="100">vCores</text>
+        <text class="a1bL" x="516" y="144">Cosmos DB</text>
+        <text class="a1bS" x="516" y="160">request units</text>
+        <text class="a1bL" x="706" y="144">Azure Functions</text>
+        <text class="a1bS" x="706" y="160">execution seconds</text>
+        <text class="a1bL" x="516" y="204">Microsoft Foundry</text>
+        <text class="a1bS" x="516" y="220">models and tools</text>
+        <text class="a1bS" x="690" y="204">five engines read one</text>
+        <text class="a1bS" x="690" y="220">copy, each on its own meter</text>
+
+        <text class="a1bN" x="30" y="322">Region and redundancy are chosen when the account is created. Engines are chosen per workload.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the yellow engine is the one sessions 5 and 6 are built around: Fabric, billed in capacity units</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>The cross-cloud name map, in one table<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Many data teams arrive from AWS or Google Cloud. The names below are our rough mapping for a data platform, closest fits rather than equivalents; each of the other clouds has its own pages, <a href="https://phoebefu6.github.io/learn-aws-with-phoebe/">Learn AWS with Phoebe</a> and <a href="https://phoebefu6.github.io/learn-gcp-with-phoebe/">Learn GCP with Phoebe</a>. This is the only cross-cloud table in the Azure sessions; every later page speaks Azure.</p>
+        <table class="clean">
+          <tr><th>On AWS / Google Cloud</th><th>Closest on Azure</th><th>What changes</th></tr>
+          <tr><td>S3 / Cloud Storage</td><td>Blob Storage, and Azure Data Lake Storage on the same account</td><td>A data lake is a storage account with hierarchical namespace switched on, not a separate service</td></tr>
+          <tr><td>Athena + Redshift / BigQuery</td><td>Synapse, Fabric Warehouse</td><td>Two product lines; which one to pick is the open question of session 5</td></tr>
+          <tr><td>Glue / Dataflow</td><td>Data Factory</td><td>Runs on its own and inside Fabric</td></tr>
+          <tr><td>Lambda / Cloud Run</td><td>Functions, Container Apps</td><td>Functions for event code, Container Apps for containers</td></tr>
+          <tr><td>Bedrock / Vertex AI</td><td>Microsoft Foundry (formerly Azure AI Foundry)</td><td>Models, agents and Foundry Tools (formerly Azure AI Services) under one roof</td></tr>
+        </table>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Renames you will meet in older material, and the region pairs<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Microsoft renamed a lot, and older blogs, courses and exam guides still use the old names. Azure Active Directory is now Microsoft Entra ID; the rename is widely reported as July 2023, a date the Microsoft page we read does not state. The AI platform is now Microsoft Foundry (formerly Azure AI Studio, then Azure AI Foundry), and Azure AI Services are now Foundry Tools, both from the brand table on the What is Microsoft Foundry page. The AI-900 exam retired on 30 June 2026; its successor is AI-901. Data Factory in Microsoft Fabric is called "the next generation of Azure Data Factory", while Azure Data Factory itself still runs. The Azure Storage Emulator gave way to Azurite. And the classic subscription administrator roles are fully retired as of May 2026. These pages use the current name with the old one in brackets on first use, because the people in your meetings will use both.</p>
+        <p>Region pairs are the other thing older material leans on. Geo-redundant storage (GRS) still copies data to the paired region, but the Azure region pairs page now says "many regions aren't paired, and instead use availability zones". Before anyone writes "we fail over to the paired region" into a design, check that the region has a pair at all.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The region of the first demo.</strong> A team stands up its first storage account in whichever region the tutorial used, then builds three years of pipelines on top of it. When a residency question arrives, the answer is not a setting: the region was fixed when the account was created, and moving means copying everything. The story is a constructed composite of a common pattern.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-3">
+    <div class="section-kicker">
+      <span class="klabel">Part 3 · covers the meters and the free ways in</span>
+      <h2>Three meters, and the one that runs by the hour</h2>
+      <span class="tag concept">4 min live</span>
+    </div>
+    <p class="lede">A data leader does not need to memorise prices. They need to know which meter a decision turns on. A data team on Azure meets three: storage, which counts the bytes kept and prices them by tier; compute, which counts vCores, request units or execution seconds depending on the engine; and Fabric capacity, which counts CU hours and is one meter for everything that runs inside Fabric. The first two move when the data or the workload grows. The third moves when someone picks a capacity size, and it runs whether the reports are busy or quiet.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 304" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three hand-drawn meters. Storage counts bytes kept, priced by tier. Compute counts vCores, request units or execution seconds. Fabric capacity counts CU hours, one meter for all of Fabric, and is highlighted. Beside it a box gives F64 at 11.52 US dollars an hour: 64 capacity units times 0.18 dollars per CU hour, East US pay-as-you-go, from the Azure Retail Prices API on 7 December 2026.">
+        <defs>
+          <filter id="a1cSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="37" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a1cHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a1cAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a1cH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a1cL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a1cS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+          .a1cV { font: 800 18px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #003E73; }
+          .a1cN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="a1cH" x="30" y="26">THREE METERS A DATA TEAM PAYS, AND THE DECISION THAT MOVES EACH ONE</text>
+
+        <g filter="url(#a1cSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="150" cy="94" r="44" fill="url(#a1cHc)"/>
+          <circle cx="440" cy="94" r="44" fill="#FFFFFF"/>
+          <circle cx="730" cy="94" r="44" fill="#FFB900"/>
+          <path d="M150 94 L176 72"/>
+          <path d="M440 94 L474 90"/>
+          <path d="M730 94 L750 62"/>
+          <rect x="560" y="212" width="290" height="58" rx="8" transform="rotate(-0.6 705 241)" fill="#EFF6FC"/>
+        </g>
+
+        <text class="a1cL" x="150" y="160" text-anchor="middle">Storage</text>
+        <text class="a1cS" x="150" y="176" text-anchor="middle">bytes kept, priced by tier</text>
+        <text class="a1cS" x="150" y="194" text-anchor="middle">moves when you keep more</text>
+        <text class="a1cL" x="440" y="160" text-anchor="middle">Compute</text>
+        <text class="a1cS" x="440" y="176" text-anchor="middle">vCores, RUs, execution seconds</text>
+        <text class="a1cS" x="440" y="194" text-anchor="middle">moves when you size or scale</text>
+        <text class="a1cL" x="730" y="160" text-anchor="middle">Fabric capacity</text>
+        <text class="a1cS" x="730" y="176" text-anchor="middle">CU hours, one meter for all of Fabric</text>
+        <text class="a1cS" x="730" y="194" text-anchor="middle">moves when you pick the SKU</text>
+
+        <text class="a1cN" x="40" y="234">Storage and compute prices vary by tier, SKU and region;</text>
+        <text class="a1cN" x="40" y="252">session 6 reads them on the bill, line by line.</text>
+        <text class="a1cV" x="576" y="240">F64: 11.52 USD / hour</text>
+        <text class="a1cS" x="576" y="259">64 CU x 0.18 USD per CU hour, East US</text>
+
+        <text class="a1cN" x="30" y="292">Re-verify before delivery. A 730-hour month gives 8,409.60 USD (a derived convention).</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the yellow meter is the one session 6 and the builder bench are built around: Fabric capacity, billed while it runs</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Where the number comes from<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The Azure Retail Prices API is public and needs no key. Read on 7 December 2026, it lists Fabric capacity at 0.18 USD per CU hour, pay-as-you-go, in East US. An F SKU's number is its capacity units, so F64 is 64 CUs, and 64 x 0.18 is 11.52 USD an hour. The Fabric capacity reservations page adds that "Azure bills per second with a one-minute minimum", which is why a capacity that runs all month is the expensive case. Multiplying by 730 hours, a common convention for a month and our derivation rather than Microsoft's, gives 8,409.60 USD. Session 6 covers reservations and pausing; builder session 8 runs a whole month-end on this capacity in the <a href="b8-the-rbac-and-capacity-bench.html#bench">capacity bench</a>. Prices change: re-verify before delivery.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>The free account and the Fabric trial, as they stand<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Two ways in cost nothing up front. The <strong>Azure free account</strong> page offers a 200 USD credit "to use on Azure services within 30 days", "Free monthly amounts of 20+ popular services for 12 months (new Azure customers only)" and "Free monthly amounts of 65+ always-free services"; the page carries no date. The <strong>Fabric trial</strong> gives "free access for 60 days", "configured as either an F4 capacity (4 capacity units) or an F64 capacity (64 capacity units)", and new tenants may get only F4. The Fabric licenses page still describes the trial as F64; the trial page was updated more recently, on 3 December 2026, so we follow it. And Fabric stands apart from the Azure account: "You don't need an Azure account to use Fabric." Nothing in the leader track needs either. The builder track uses both plus a laptop, and marks every step that needs a subscription. Terms like these change: re-check both pages before you plan a workshop around them.</p>
+        <p>If your team wants a certificate to go with the map: AZ-900 Microsoft Azure Fundamentals and DP-900 Microsoft Azure Data Fundamentals are current. AI-900 retired on 30 June 2026; its successor is AI-901 Microsoft Azure AI Fundamentals.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The estimate that priced storage and forgot the capacity.</strong> A team sizes its Azure data platform by storage: a few terabytes of Parquet in a lake, and the estimate looks small. Then reporting moves to Fabric on an F64 that nobody pauses, and the capacity meter runs every hour of the month whether the dashboards are busy or not. The storage estimate was right. It measured the wrong meter. The scenario is constructed; the 0.18 USD per CU hour is the real Retail Prices API figure above.</p>
+    </div>
+  </section>
+
+  <section class="section" id="demo-1">
+    <div class="section-kicker">
+      <span class="klabel">Build-along</span>
+      <h2>Your scope tree, on one sheet</h2>
+      <span class="tag demo">★ 22 min · everyone builds</span>
+    </div>
+    <p class="lede">No portal and no account. A sheet of paper, the tree from Part 1, the engines from Part 2 and the meters from Part 3. You draw the tenant, management groups and subscriptions your data work lives in today, or should live in, then mark for each subscription who pays, who owns it, and which meter it runs on. Brackenmoor's rows are filled in below as the worked example; they are constructed. Session 6 turns this sheet into Brackenmoor's platform on one page, and yours.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 254" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A hand-drawn worksheet with five columns: management group, subscription, what lives in it, main meter, owner. Three rows are filled for the constructed Brackenmoor Clinics. data, bm-data-prod, rg-lake with bmlakeprod plus rg-sql and rg-ai, storage and compute, data-eng lead. data, bm-bi-prod, BI workloads and dashboards, Fabric CU hours, bi-analysts lead. sandbox, bm-data-dev, rg-lake with bmlakedev and experiments, storage and compute, owner cell empty. A yellow tab asks which subscription has no owner.">
+        <defs>
+          <filter id="a1dSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="41" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a1dHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a1dAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a1dH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a1dL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #201F1E; }
+          .a1dS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+          .a1dN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #605E5C; }
+        </style>
+
+        <g filter="url(#a1dSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="30" y="24" width="820" height="152" rx="8" transform="rotate(-0.3 440 100)" fill="#FFFFFF"/>
+          <path d="M30 56 L850 56"/>
+          <path d="M170 24 L170 176 M310 24 L310 176 M560 24 L560 176 M700 24 L700 176" stroke="#C8C6C4"/>
+          <path d="M40 96 L840 96 M40 136 L840 136" stroke="#EDEBE9"/>
+          <rect x="36" y="140" width="808" height="30" rx="4" fill="#EFF6FC" stroke="#EFF6FC"/>
+          <rect x="30" y="190" width="270" height="28" rx="6" transform="rotate(0.8 165 204)" fill="#FFB900"/>
+        </g>
+
+        <text class="a1dH" x="44" y="45">management group</text>
+        <text class="a1dH" x="184" y="45">subscription</text>
+        <text class="a1dH" x="324" y="45">what lives in it</text>
+        <text class="a1dH" x="574" y="45">main meter</text>
+        <text class="a1dH" x="714" y="45">owner</text>
+        <text class="a1dL" x="44" y="81">data</text>
+        <text class="a1dS" x="184" y="81">bm-data-prod</text>
+        <text class="a1dS" x="324" y="81">rg-lake (bmlakeprod), rg-sql, rg-ai</text>
+        <text class="a1dS" x="574" y="81">storage, compute</text>
+        <text class="a1dS" x="714" y="81">data-eng lead</text>
+        <text class="a1dL" x="44" y="121">data</text>
+        <text class="a1dS" x="184" y="121">bm-bi-prod</text>
+        <text class="a1dS" x="324" y="121">BI workloads, dashboards</text>
+        <text class="a1dS" x="574" y="121">Fabric CU hours</text>
+        <text class="a1dS" x="714" y="121">bi-analysts lead</text>
+        <text class="a1dL" x="44" y="160">sandbox</text>
+        <text class="a1dS" x="184" y="160">bm-data-dev</text>
+        <text class="a1dS" x="324" y="160">rg-lake (bmlakedev), experiments</text>
+        <text class="a1dS" x="574" y="160">storage, compute</text>
+        <text class="a1dL" x="44" y="209">Which subscription has no owner?</text>
+
+        <text class="a1dN" x="320" y="209">Constructed rows. The empty owner cell is the finding.</text>
+        <text class="a1dN" x="30" y="240">Five columns, one row per subscription. Keep it to one page.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the rows are constructed for Brackenmoor; the five columns are the part to copy</figcaption>
+    </figure>
+
+    <div class="steps">
+      <div class="step">
+        <p><strong>Draw the tenant and the management groups.</strong> One tenant box, one Tenant root group under it, then the management groups your company would recognise: by environment, by department, or both. If you do not know whether your company uses management groups at all, write "unknown, ask the platform team"; it changes where policy can be set later.</p>
+        <div class="prompt-box good"><span class="label">★ Brackenmoor's top of the tree</span>Tenant:            brackenmoor.example (Entra ID)
+Root:              Tenant root group (no one has default access)
+Management groups: platform, data, sandbox</div>
+      </div>
+      <div class="step">
+        <p><strong>Put each data workload in a subscription and a resource group.</strong> Where the raw and curated data live, where the dashboards run, where people experiment. One subscription per environment per major workload is a good default; inside it, one resource group per thing you would create and delete together. If two teams share one subscription today, draw it that way and circle it.</p>
+        <div class="prompt-box good"><span class="label">★ A finished row, in words</span>Management group: data
+Subscription:     bm-data-prod
+Holds:            rg-lake (bmlakeprod: raw, curated, phi), rg-sql (bm-appts), rg-ai (bm-aoai)
+Meter:            storage (bytes kept) and compute (the engines that read it)
+Owner:            data-eng lead
+Pays:             Brackenmoor finance, on the bm-data-prod bill</div>
+      </div>
+      <div class="step">
+        <p><strong>Tag each subscription with its main meter.</strong> Storage, compute, or Fabric capacity. Circle any subscription where the meter runs by the hour whether or not anyone is working: those are next month's surprise.</p>
+        <div class="prompt-box good"><span class="label">★ Brackenmoor's meters</span>bm-data-prod  storage + compute     grows with the data
+bm-bi-prod    Fabric CU hours       runs while the capacity runs   (circled)
+bm-data-dev   storage + compute     grows with the experiments</div>
+      </div>
+      <div class="step">
+        <p><strong>Name an owner for every subscription.</strong> The person who answers when the bill jumps or the access is wrong. An empty owner cell is the most useful thing on the sheet.</p>
+        <div class="prompt-box good"><span class="label">★ The finding on Brackenmoor's sheet</span>bm-data-dev has no owner.
+It sits under sandbox, holds its own rg-lake, and nobody answers for its bill or its access.
+Fix: name one person before session 2.</div>
+      </div>
+      <div class="step">
+        <p><strong>Write the one sentence.</strong> In your own capacity size or the one from tonight: what your Fabric capacity costs for an hour, and what that becomes if it never pauses. Session 6 checks the sentence against the full bill.</p>
+        <div class="prompt-box good"><span class="label">★ The sentence, with tonight's numbers</span>Fabric F64 is 11.52 USD an hour at 0.18 USD per CU hour.
+Left running for a 730-hour month: 8,409.60 USD (derived).
+(East US pay-as-you-go, Azure Retail Prices API, 7 December 2026; re-verify before delivery)</div>
+      </div>
+    </div>
+
+    <div class="prompt-box bad"><span class="label">✗ The sketch that becomes an estate nobody can govern</span>one subscription for everyone
+give the team Owner so nobody is blocked
+we will sort out tags later</div>
+
+    <div class="callout tip">
+      <p><strong>Ask "which subscription?" before "which service?".</strong> When someone proposes a new data workload on Azure, the first question is where it lives in the tree, because that one answer decides who pays, who inherits access to it, and which policies already apply before anyone creates a single resource.</p>
+    </div>
+  </section>
+
+  <section class="section" id="exercise">
+    <div class="section-kicker">
+      <span class="klabel">Homework</span>
+      <h2>Before session 2</h2>
+      <span class="tag exercise">30 min</span>
+    </div>
+    <ol>
+      <li><strong>Find your management groups.</strong> Ask whoever administers Azure whether management groups are in use, which ones sit under the Tenant root group, and who has access at the root. Add them to your sheet.</li>
+      <li><strong>Find the region and the redundancy.</strong> For your most important storage account, find its region and whether it is LRS, ZRS or geo-redundant. If it relies on a paired region, check that the region has one.</li>
+      <li><strong>Find the hourly meter.</strong> Ask whether your organisation runs a Fabric capacity, which F SKU, and whether anyone pauses it. You now have the number session 6 starts from.</li>
+      <li><strong>Bring the sheet.</strong> Session 2 starts at the top of it: the Entra ID tenant, the people and groups in it, and the managed identities your pipelines sign in with.</li>
+    </ol>
+  </section>
+
+  <section class="section" id="quiz">
+    <div class="section-kicker">
+      <span class="klabel">Check yourself</span>
+      <h2>Three questions</h2>
+    </div>
+    <p>Clear all three and leader session 1 gets stamped in your passport.</p>
+
+    <div class="quiz-q" data-answer="2">
+      <p class="qtext">1 · Which scope does Microsoft describe as helping you organise access and control how resource usage is "reported, billed, and paid for"?</p>
+      <button class="qopt" type="button">A · The Tenant root group, so every team shares one bill</button>
+      <button class="qopt" type="button">B · The resource group, because it is the smallest box</button>
+      <button class="qopt" type="button">C · The subscription: it is where access and billing meet</button>
+      <button class="qopt" type="button">D · Each storage account separately</button>
+      <p class="qwhy">Subscriptions "help you organize access to Azure resources. They also help you control how resource usage is reported, billed, and paid for." That makes the subscription the natural unit to budget and own; management groups above it are for policy, resource groups below it are for lifecycle.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="0">
+      <p class="qtext">2 · Brackenmoor makes a role assignment at the management group <code>data</code>. Which resources does it reach?</p>
+      <button class="qopt" type="button">A · Both subscriptions under it, bm-data-prod and bm-bi-prod, and everything below them; nothing under sandbox</button>
+      <button class="qopt" type="button">B · Only the management group itself</button>
+      <button class="qopt" type="button">C · Every subscription in the tenant, including bm-data-dev</button>
+      <button class="qopt" type="button">D · Nothing until each subscription copies the assignment</button>
+      <p class="qwhy">Assignments flow down the scope tree. The <code>data</code> group holds bm-data-prod and bm-bi-prod, so the assignment reaches their resource groups and resources, including bmlakeprod. bm-data-dev sits under <code>sandbox</code>, a sibling branch, so it is untouched.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="3">
+      <p class="qtext">3 · Who has default access to the Tenant root group?</p>
+      <button class="qopt" type="button">A · Every Owner of any subscription in the tenant</button>
+      <button class="qopt" type="button">B · All users in the Entra ID tenant, read-only</button>
+      <button class="qopt" type="button">C · Whoever created the first subscription</button>
+      <button class="qopt" type="button">D · No one: access at the root has to be granted deliberately</button>
+      <p class="qwhy">The Management groups overview page says it directly: "No one has default access to the root management group." Session 2 shows how an administrator elevates access when it is genuinely needed, and why that access should be removed afterwards.</p>
+    </div>
+
+    <p class="quiz-score"></p>
+  </section>
+
+  <section class="section" id="official">
+    <div class="section-kicker">
+      <span class="klabel">Sources covered</span>
+      <h2>What this session teaches, and where it came from</h2>
+    </div>
+    <div class="covered">
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Management groups, the Tenant root group, limits and default access</span><span class="note">Management groups overview, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">The four scope levels; resource groups and their lifecycle</span><span class="note">Azure Resource Manager overview, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Subscriptions, billing and the Entra directory</span><span class="note">Azure roles, Microsoft Entra roles, and classic subscription administrator roles, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Regions, availability zones, region pairs, ZRS</span><span class="note">Availability zones overview; Azure region pairs; Azure Storage redundancy, Microsoft Learn, read 7 December 2026. "Typically three" zones is our reading of the region table</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">The Fabric price and F64 per hour</span><span class="note">Azure Retail Prices API, East US pay-as-you-go, retrieved 7 December 2026; the 730-hour month is a derived convention. Re-verify before delivery</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">The free account and the Fabric trial</span><span class="note">Azure free account page, azure.microsoft.com (undated); Fabric trial and Fabric licenses, Microsoft Learn, read 7 December 2026; terms change, re-check before a workshop</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Renames and status changes</span><span class="note">What is Microsoft Foundry brand table; Azure Data Factory introduction; Use Azurite, Microsoft Learn, read 7 December 2026. The Entra ID rename date is reported, not read at source</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">AZ-900, DP-900, AI-900 retirement, AI-901</span><span class="note">Certification study guides, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">The cross-cloud name map</span><span class="note">Product names read at source; the matching is ours, a rough closest fit for a data platform</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">Brackenmoor Clinics and the three real-world stories</span><span class="note">Constructed: a fictional clinic network and composites of common patterns</span></div>
+    </div>
+    <p class="mono" style="margin-top:14px">Every fact on this page, and its verification tier, is recorded in the course's source map.</p>
+  </section>
+
+  <section class="cheat" id="cheatsheet">
+    <h3>Leader session 1 cheat sheet <span>· pin this</span></h3>
+    <div class="grid-2">
+      <div class="cheat-item"><b>The tree</b><span>Entra ID tenant, Tenant root group, management groups, subscriptions, resource groups, resources. Assignments flow down.</span></div>
+      <div class="cheat-item"><b>The subscription</b><span>Where access and billing meet. Budget it, govern it and name one owner for it.</span></div>
+      <div class="cheat-item"><b>The resource group</b><span>A shared lifecycle: one group per resource, delete the group and its resources go too.</span></div>
+      <div class="cheat-item"><b>Location</b><span>A region, typically three zones; ZRS for a data lake. Many regions have no pair.</span></div>
+      <div class="cheat-item"><b>The meters</b><span>Storage by tier; compute in vCores, RUs or seconds; Fabric in CU hours.</span></div>
+      <div class="cheat-item"><b>The sentence</b><span>F64: 11.52 USD an hour at 0.18 USD per CU hour, East US. Re-verify before delivery.</span></div>
+    </div>
+  </section>
+
+  <div class="callout next">
+    <span class="nx-pill">Next session</span>
+    <p>The top of the tree gets real. Every request to Azure starts with a sign-in to Entra ID, by a person, a group, an app or a managed identity. Session 2 draws who those principals are at Brackenmoor, why the pipeline signs in as <code>mi-ingest</code> rather than with a password, and why an Entra administrator and an Azure administrator are two different jobs.</p>
+  </div>
+
+  <footer class="pagefoot">
+    <span>Leader session 1 of 6 · learn-azure-with-phoebe · by Phoebe Fu &nbsp;·&nbsp; 📚 <a href="https://phoebefu6.github.io/learn-with-phoebe/">Learn with Phoebe ↗</a></span>
+    <span><a href="../index.html">← Course home</a> &nbsp;·&nbsp; <a href="a2-entra-id-is-the-front-door.html">Next: Entra ID is the front door →</a></span>
+  </footer>
+
+</main>
+
+<script src="../assets/app.js?v=3"></script>
+</body>
+</html>

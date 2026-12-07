@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- social:start -->
+<meta name="description" content="Builder session 8 of 8. An Azure RBAC resolver written to Microsoft's documented evaluation order and checked against 33 cases, beside a Fabric capacity simulator that runs a constructed clinic day through smoothing and throttling.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Learn with Phoebe">
+<meta property="og:title" content="The RBAC and capacity bench - learn azure with phoebe">
+<meta property="og:description" content="Builder session 8 of 8. Owner on a subscription takes an analyst from 1 to 13 of 22 operations and still cannot read a blob. A month-end close on a shared F64 rejects 1,379 report queries.">
+<meta property="og:url" content="https://phoebefu6.github.io/learn-azure-with-phoebe/courses/b8-the-rbac-and-capacity-bench.html">
+<meta property="og:image" content="https://phoebefu6.github.io/learn-azure-with-phoebe/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="The RBAC and capacity bench - learn azure with phoebe">
+<meta name="twitter:description" content="Builder session 8 of 8. An RBAC resolver with break buttons and a Fabric capacity ladder, computed in the browser.">
+<meta name="twitter:image" content="https://phoebefu6.github.io/learn-azure-with-phoebe/assets/og-cover.png">
+<!-- social:end -->
+<title>Builder session 8 · The RBAC and capacity bench - learn azure with phoebe</title>
+<link rel="stylesheet" href="../assets/style.css?v=6">
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="wrap">
+    <span class="crumb"><a href="../index.html">learn-azure-with-phoebe</a> / Builder session 8 of 8</span>
+    <button class="btn" id="toggle-all" type="button">Expand all</button>
+    <button class="btn primary" id="zoom-toggle" type="button">Projector zoom: off</button>
+  </div>
+</div>
+
+<header class="masthead">
+  <div class="wrap">
+    <div class="eyebrow">Learn Azure with Phoebe · Builder track · Session 8 of 8</div>
+    <h1>The RBAC and capacity <span class="accent">bench</span></h1>
+    <p class="sub">Two questions decide whether an Azure data platform is safe and affordable: will this request be allowed, and will the capacity hold when the heavy job runs? Tonight both are computed in your browser instead of argued. The first half is an Azure RBAC resolver written to Microsoft's documented order, deny assignments first, then the union of role assignments down the scope tree, checked against 33 cases, with an Owner anti-lever and three break buttons that prove the cases can fail. The second half runs a constructed clinic day through a Fabric capacity, rung by rung, with smoothing and throttling as Microsoft documents them.</p>
+    <div class="chip-row">
+      <span class="chip level">🔴 Capstone</span>
+      <span class="chip audience">Data engineers, analytics engineers, builders</span>
+      <span class="chip audience">No code tonight, all clicking</span>
+      <span class="chip time">45 min</span>
+    </div>
+    <div class="agenda">
+      <span class="a1" style="flex:1">0-3 · Welcome</span>
+      <span class="a2" style="flex:3">3-14 · What the engines follow</span>
+      <span class="a3" style="flex:6">14-40 · Requests, then capacity, on the bench</span>
+      <span class="a4" style="flex:1">40-45 · Q&amp;A</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="section" id="intro">
+    <div class="section-kicker">
+      <span class="klabel">Part 0</span>
+      <h2>Where we start</h2>
+    </div>
+    <p class="lede">A bench is a fixed set of inputs and a fixed question, so that when two choices give two answers the only thing that differed was the choice. The RBAC half asks 33 requests of the constructed Brackenmoor Clinics tenant, each with the verdict Microsoft's documented rules say it must get. The capacity half asks one question four ways: will a Fabric capacity carry a normal clinic day, a month-end close, a cheaper SKU, and a split. Every verdict and every minute of throttling is computed by the engines in this page; the same engines in Python agree on every number. What is modelled, the 5-minute interactive smoothing window and the workload itself, is labelled on the widget.</p>
+
+    <div class="legend">
+      <span class="pill">🎫 Clear all three quiz questions to stamp your passport</span>
+      <span class="pill">computed = the engine in this page, on the data shown</span>
+      <span class="pill">modelled = our stated model where Microsoft publishes no detail</span>
+    </div>
+
+    <div class="callout win">
+      <p><strong>★ What you walk out with tonight.</strong> An RBAC resolver you can trust because you watched it fail when broken, the count of what one Owner grant hands an analyst (1 operation becomes 13 of the 22 modelled, and she still cannot read a single blob), and a capacity answer you can defend: the month-end close on the shared F64 rejects 1,379 report queries, and moving it to its own close-day F32 throttles nothing for 138.24 USD more a month.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-1">
+    <div class="section-kicker">
+      <span class="klabel">Part 1 · covers the evaluation order the resolver implements</span>
+      <h2>Deny assignments first, then the union down the tree</h2>
+      <span class="tag concept">6 min live</span>
+    </div>
+    <p class="lede">The Azure RBAC overview describes the check in steps. The user's token carries their transitive group memberships. Azure Resource Manager retrieves the role assignments and the deny assignments that apply to the resource. "If a deny assignment applies, access is blocked." Otherwise the roles are unioned, "an additive model, so your effective permissions are the sum of your role assignments", and the action must sit in Actions minus NotActions, or for data, DataActions minus NotDataActions. Conditions on a role assignment are evaluated last. The resolver on this page follows those steps, in that order, for one stated scope.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 380" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two requests to delete the storage account bmlakeprod, drawn through five gates: token, deny assignments, role assignments, Actions minus NotActions, conditions. Top row, jonah of data-eng: the lake-guard deny assignment on bmlakeprod matches star slash delete, so the request is denied at gate 2 and role assignments are never read. Bottom row, amara of platform-admins: platform-admins is excluded from lake-guard, Contributor is inherited from the management group data, delete is not in its NotActions, there is no condition, so it is allowed.">
+        <defs>
+          <filter id="b8aSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="61" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <marker id="b8aAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#201F1E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b8aH { font: 800 12px Inter, sans-serif; fill: #201F1E; }
+          .b8aL { font: 600 12px Inter, sans-serif; fill: #201F1E; }
+          .b8aS { font: 400 11px Inter, sans-serif; fill: #605E5C; }
+          .b8aI { font: 400 11px Inter, sans-serif; fill: #201F1E; }
+          .b8aA { font: 700 11px Inter, sans-serif; fill: #003E73; }
+          .b8aR { font: 800 12px Inter, sans-serif; fill: #991B1B; }
+          .b8aV { font: 800 12px Inter, sans-serif; fill: #003E73; }
+          .b8aN { font: 400 12px Inter, sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="b8aH" x="30" y="26">ONE DELETE, TWO PEOPLE: storage account bmlakeprod (CONSTRUCTED BRACKENMOOR)</text>
+
+        <g filter="url(#b8aSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="30" y="70" width="150" height="60" rx="8" transform="rotate(-0.6 105 100)" fill="#FFFFFF"/>
+          <rect x="200" y="70" width="150" height="60" rx="8" transform="rotate(0.5 275 100)" fill="#FFB900"/>
+          <rect x="370" y="70" width="150" height="60" rx="8" fill="#FFFFFF" stroke="#C8C6C4" stroke-dasharray="5 5"/>
+          <rect x="540" y="70" width="150" height="60" rx="8" fill="#FFFFFF" stroke="#C8C6C4" stroke-dasharray="5 5"/>
+          <rect x="710" y="70" width="150" height="60" rx="8" fill="#FFFFFF" stroke="#C8C6C4" stroke-dasharray="5 5"/>
+          <path d="M182 100 L198 100" marker-end="url(#b8aAr)"/>
+          <rect x="30" y="182" width="150" height="60" rx="8" transform="rotate(0.5 105 212)" fill="#FFFFFF"/>
+          <rect x="200" y="182" width="150" height="60" rx="8" transform="rotate(-0.5 275 212)" fill="#E5FAFF"/>
+          <rect x="370" y="182" width="150" height="60" rx="8" transform="rotate(0.6 445 212)" fill="#EFF6FC"/>
+          <rect x="540" y="182" width="150" height="60" rx="8" transform="rotate(-0.4 615 212)" fill="#EFF6FC"/>
+          <rect x="710" y="182" width="150" height="60" rx="8" transform="rotate(0.5 785 212)" fill="#EFF6FC"/>
+          <path d="M182 212 L198 212" marker-end="url(#b8aAr)"/>
+          <path d="M352 212 L368 212" marker-end="url(#b8aAr)"/>
+          <path d="M522 212 L538 212" marker-end="url(#b8aAr)"/>
+          <path d="M692 212 L708 212" marker-end="url(#b8aAr)"/>
+          <rect x="30" y="290" width="830" height="44" rx="10" transform="rotate(-0.2 445 312)" fill="#FFFFFF"/>
+        </g>
+
+        <text class="b8aA" x="30" y="58">1 · token</text>
+        <text class="b8aA" x="200" y="58">2 · deny assignments</text>
+        <text class="b8aA" x="370" y="58">3 · role assignments</text>
+        <text class="b8aA" x="540" y="58">4 · minus NotActions</text>
+        <text class="b8aA" x="710" y="58">5 · conditions</text>
+
+        <text class="b8aL" x="42" y="96">jonah</text>
+        <text class="b8aS" x="42" y="114">+ data-eng</text>
+        <text class="b8aL" x="212" y="96">lake-guard matches</text>
+        <text class="b8aI" x="212" y="114">*/delete, bmlakeprod</text>
+        <text class="b8aS" x="382" y="104">not read</text>
+        <text class="b8aS" x="552" y="104">not read</text>
+        <text class="b8aS" x="722" y="104">not read</text>
+        <text class="b8aR" x="30" y="156">c05 · Denied at gate 2: role assignments are never read</text>
+
+        <text class="b8aL" x="42" y="208">amara</text>
+        <text class="b8aS" x="42" y="226">+ platform-admins</text>
+        <text class="b8aL" x="212" y="208">lake-guard skipped</text>
+        <text class="b8aS" x="212" y="226">admins excluded</text>
+        <text class="b8aL" x="382" y="208">Contributor</text>
+        <text class="b8aS" x="382" y="226">at MG data, inherited</text>
+        <text class="b8aL" x="552" y="208">Actions *</text>
+        <text class="b8aS" x="552" y="226">delete not excluded</text>
+        <text class="b8aL" x="722" y="208">no condition</text>
+        <text class="b8aS" x="722" y="226">on this assignment</text>
+        <text class="b8aV" x="30" y="268">c09 · Allowed: Contributor inherited from the management group data</text>
+
+        <text class="b8aL" x="46" y="309">If any deny assignment applies, access is blocked.</text>
+        <text class="b8aS" x="46" y="326">NotActions only subtracts from one role's own Actions; another role can still grant the action.</text>
+
+        <text class="b8aN" x="30" y="362">Cases c05 and c09 on the bench: the same delete, decided at gate 2 for one person and gate 3 for the other.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the warm gate is the deny assignment; when it matches, the role assignments are never read</figcaption>
+    </figure>
+
+    <details class="card" open>
+      <summary><span class="mode live">Live</span>What the resolver does, and refuses to do<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The resolver walks the scope chain from the resource up to the Tenant root group. It first checks every deny assignment on that chain: a deny assignment applies when its principals include the requester or one of their groups (or All Principals), the requester is not in ExcludePrincipals, the operation matches its Actions or DataActions, and, for a deny assignment above the resource, DoNotApplyToChildScopes is off. Then it unions every role assignment on the chain for the principal and its transitive groups, and grants when one role's Actions minus NotActions, or DataActions minus NotDataActions for a data operation, covers the operation. Wildcards match case-insensitively. Last, a role assignment's condition must be true.</p>
+        <p>The role definitions are Microsoft's own JSON for ten built-in roles, copied from the built-in roles reference on 7 December 2026: Owner, Contributor (with 11 NotActions on the live page), Reader, User Access Administrator, Storage Blob Data Reader, Contributor and Owner, Key Vault Secrets User, Cognitive Services OpenAI User and Contributor. Conditions are a small subset: <code>ActionMatches</code>, <code>!</code>, <code>AND</code>, <code>OR</code> and the container name and blob path attributes with <code>StringEquals</code>, <code>StringStartsWith</code> and <code>StringLike</code>; anything else throws rather than guessing. Entra roles, Azure Policy, PIM, custom roles and network rules are not modelled. The same logic runs in Python (<code>materials/rbac_eval.py</code>), and on all 33 cases in four modes plus the anti-lever counts, Python and the browser agree.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Where the deny assignments come from, and why there are only two<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The deny assignments page is plain about it: "Customer-managed deny assignments are currently in private preview", and in general availability Azure creates and manages them, for example for deployment stacks and managed applications. So the two on the bench are shaped like deployment-stack deny settings: <code>lake-guard</code> on bmlakeprod is a <code>denyDelete</code> with Actions <code>*/delete</code>, platform-admins in ExcludePrincipals and DoNotApplyToChildScopes on, and <code>ai-guard</code> on bm-aoai is the same shape applying to its children. Deployment-stack deny settings "only applies to the control plane operations and not the data plane operations", which is why neither one carries a data action. The 33 expected verdicts are not copied from Microsoft, because Brackenmoor is constructed; each case applies one documented rule, quoted beside it in the table. The traps worth reading are c10, where a platform admin with Contributor at a management group still cannot read a blob, and c28, where an OpenAI User can call the model but cannot read stored completions.</p>
+      </div>
+    </details>
+  </section>
+
+  <section class="section" id="bench">
+    <div class="section-kicker">
+      <span class="klabel">Build-along · the RBAC half</span>
+      <h2>Ask as Brackenmoor, then break the logic</h2>
+      <span class="tag demo">★ 12 min · the main event, part one</span>
+    </div>
+    <p class="lede">The bench opens on case c13: lena, a BI analyst, asks to read the storage account bmlakeprod, which nothing grants her. Read the verdict and the trace. Switch on the anti-lever and read them again. Then walk the cases for jonah (a write allowed, a delete denied), mi-letters (the one ABAC condition, on blob paths in the phi container), kofi (a group nested inside a group) and amara (the admin who can list the account keys but cannot read a blob). Finish with the three break buttons and watch the table catch each one.</p>
+
+    <div id="azure-rbac-bench"></div>
+
+    <div class="callout tip">
+      <p><strong>Read it in this order.</strong> The verdict, then the step that decided it, then the count beside the anti-lever. Load case c24 and change the blob path from <code>letters/</code> to <code>labs/</code>: the condition turns false and the same identity is not granted. Load c10 and switch the operation to list keys: the same admin is allowed.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-2">
+    <div class="section-kicker">
+      <span class="klabel">Part 2 · covers the anti-lever and the break buttons</span>
+      <h2>One Owner grant, and three ways to be wrong</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">The anti-lever is the most common shortcut in real tenants: someone is blocked, a deadline is close, and Owner goes on the subscription. It does unblock the request. It also hands over far more than the request needed, and it does not do what people expect on the data: "Control plane access is not inherited to your data plane", so Owner can manage the lake and still not read a blob in it. The break buttons are the opposite test: they make the resolver wrong on purpose, so you can see that the 33 cases measure the logic and do not merely agree with it.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Top: two bars for lena's operations out of 22 modelled. Without the anti-lever she holds 1. With Owner on bm-data-prod she holds 13. Case c13, reading bmlakeprod, goes from not granted to allowed; case c15, reading blobs in raw, stays not granted; deleting bmlakeprod stays denied. Bottom: the 33 cases under four engines. The correct engine passes 33. Ignoring deny assignments passes 30 and fails c05, c11 and c20. Treating NotActions as a deny passes 29 and fails c07, c08, c18 and c28. Ignoring inheritance passes 20 and fails 13.">
+        <defs>
+          <filter id="b8bSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="67" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b8bHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#0078D4" stroke-width="1" opacity=".5"/></pattern>
+        </defs>
+        <style>
+          .b8bH { font: 800 12px Inter, sans-serif; fill: #201F1E; }
+          .b8bL { font: 600 12px Inter, sans-serif; fill: #201F1E; }
+          .b8bS { font: 400 11px Inter, sans-serif; fill: #605E5C; }
+          .b8bV { font: 800 13px Inter, sans-serif; fill: #003E73; }
+          .b8bR { font: 800 13px Inter, sans-serif; fill: #991B1B; }
+          .b8bN { font: 400 12px Inter, sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="b8bH" x="30" y="26">WHAT ONE OWNER GRANT ON bm-data-prod HANDS lena (bar = operations held, of 22)</text>
+
+        <g filter="url(#b8bSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="200" y="44" width="24" height="20" rx="3" fill="#EFF6FC"/>
+          <rect x="200" y="76" width="312" height="20" rx="3" transform="rotate(-0.3 356 86)" fill="#FFB900"/>
+          <rect x="200" y="164" width="528" height="18" rx="3" transform="rotate(0.2 464 173)" fill="url(#b8bHc)"/>
+          <rect x="200" y="192" width="480" height="18" rx="3" fill="#FFFFFF"/>
+          <rect x="200" y="220" width="464" height="18" rx="3" fill="#FFFFFF"/>
+          <rect x="200" y="248" width="320" height="18" rx="3" fill="#FFFFFF"/>
+        </g>
+
+        <text class="b8bL" x="30" y="59">without the anti-lever</text>
+        <text class="b8bV" x="234" y="60">1</text>
+        <text class="b8bL" x="30" y="91">Owner on bm-data-prod</text>
+        <text class="b8bV" x="522" y="92">13</text>
+        <text class="b8bS" x="30" y="120">c13 read bmlakeprod: Not granted, then Allowed. c15 read blobs in raw: still Not granted. Delete bmlakeprod: still Denied.</text>
+
+        <text class="b8bH" x="30" y="152">THE 33 CASES UNDER FOUR ENGINES (bar = cases passed)</text>
+        <text class="b8bS" x="30" y="177">correct engine</text>
+        <text class="b8bV" x="736" y="178">33</text>
+        <text class="b8bS" x="30" y="205">ignore deny assignments</text>
+        <text class="b8bR" x="688" y="206">30 · fails c05 c11 c20</text>
+        <text class="b8bS" x="30" y="233">NotActions as a deny</text>
+        <text class="b8bR" x="672" y="234">29 · fails c07 c08 c18 c28</text>
+        <text class="b8bS" x="30" y="261">ignore inheritance</text>
+        <text class="b8bR" x="528" y="262">20 · fails 13 cases</text>
+
+        <text class="b8bN" x="30" y="296">Computed by the resolver on this page; the Python twin gives the same verdict on every case.</text>
+        <text class="b8bN" x="30" y="316">A break that left the score at 33 would mean the cases were decoration.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the warm bar is the anti-lever: twelve operations gained to fix one read, and still no blob</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>What the break buttons prove<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p><strong>Treat NotActions as a deny</strong> fails 4 cases, every one where a held role's NotActions entry matches the operation. Two of them another role really grants: amara writing a role assignment through User Access Administrator (c08) and kofi reading stored completions as an OpenAI Contributor (c18). In the other two nothing grants the action, so the right answer is not granted, not denied: jonah writing a role assignment (c07) and mi-letters reading stored completions (c28). Microsoft's wording is the reason the engine must not do this: "NotActions is not a deny rule - it is simply a convenient way to create a set of allowed actions". <strong>Ignore deny assignments</strong> fails 3, every delete the two deployment-stack deny assignments exist to stop (c05, c11, c20). <strong>Ignore inheritance</strong> fails 13, every case decided by an assignment above the resource itself, from data-eng's Contributor on rg-lake (c01) to the contractors' grants on bm-data-dev (c31, c32).</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Why Owner still cannot read the blob<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Owner's JSON has Actions <code>*</code> and no DataActions at all. Reading a blob is a data action, <code>Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read</code>, so step 4 finds nothing to grant it when the container's authorization method is Microsoft Entra ID. The overview gives the same example: Alice, Owner at a subscription, "cannot read the blobs inside a container" without the account keys. Owner can, of course, list those keys or assign herself a data role, which is exactly why the anti-lever's second number matters more than its first. The general argument for least privilege belongs to <a href="https://phoebefu6.github.io/learn-data-access-control-with-phoebe/">learn-data-access-control</a>; these pages only show how Azure computes it.</p>
+      </div>
+    </details>
+  </section>
+
+  <section class="section" id="bench-capacity">
+    <div class="section-kicker">
+      <span class="klabel">Build-along · the capacity half</span>
+      <h2>Run one clinic day through four capacities</h2>
+      <span class="tag demo">★ 14 min · the main event, part two</span>
+    </div>
+    <p class="lede">Brackenmoor's Fabric capacity bm-fabric-f64 carries three constructed workspaces: clinic-ops (pipelines, a Spark notebook, semantic model refreshes), finance-bi (reports read all day), and finance-close (the month-end close). The ladder asks one question four ways: a normal day on F64, the same F64 with the close, shrinking to F32 to save money, and moving the close onto its own close-day F32 while F64 keeps the rest. Click a rung, read the maximum stage, then the minutes in each stage, then the strip for the day.</p>
+
+    <div id="azure-cu-bench"></div>
+
+    <div class="callout tip">
+      <p><strong>Read it in this order.</strong> The maximum stage first, then rejected report queries, then the monthly cost. Then switch on the anti-lever, turn smoothing off, and look at the normal day: the same workload now shows a 30000.0% peak timepoint and interactive rejection. Nothing about the workload changed; only the rule for spreading it.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-3">
+    <div class="section-kicker">
+      <span class="klabel">Part 3 · covers smoothing, throttling and what is modelled</span>
+      <h2>Smoothing spreads the work, throttling looks ahead</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">Microsoft's page "Understand capacity throttling and smoothing" (updated 20 November 2026) sets the rules the simulator follows. Fabric measures in 30-second timepoints, 2,880 a day, and an F64 provides 64 capacity units, 1,920 CU-seconds per timepoint. Interactive operations are smoothed over at least 5 minutes, background operations over 24 hours. Usage above the capacity carries forward and later idle capacity burns it down. Throttling looks at future usage already consumed: up to 10 minutes is overage protection, beyond that interactive work is delayed 20 seconds, beyond 60 minutes interactive work is rejected, and beyond 24 hours background work is rejected too. Only operations submitted after throttling starts are affected.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 340" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three panels. Left, the wrong way: the month-end close of 2,073,600 CU-seconds billed in one 30-second timepoint is a spike of 108,000 percent of F64, not to scale. Middle, the documented way: the same close smoothed over 24 hours adds 720 CU-seconds to every timepoint, 37.5 percent of an F64, drawn as a flat band under the capacity line. Right: the four throttling stages by future usage already consumed: up to 10 minutes overage protection, 10 to 60 minutes interactive delay, 60 minutes to 24 hours interactive rejection, over 24 hours background rejection.">
+        <defs>
+          <filter id="b8cSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="71" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+        </defs>
+        <style>
+          .b8cH { font: 800 12px Inter, sans-serif; fill: #201F1E; }
+          .b8cL { font: 600 11px Inter, sans-serif; fill: #201F1E; }
+          .b8cS { font: 400 11px Inter, sans-serif; fill: #605E5C; }
+          .b8cA { font: 700 11px Inter, sans-serif; fill: #003E73; }
+          .b8cR { font: 700 11px Inter, sans-serif; fill: #991B1B; }
+          .b8cN { font: 400 12px Inter, sans-serif; fill: #605E5C; }
+        </style>
+
+        <text class="b8cH" x="30" y="26">THE MONTH-END CLOSE, 2,073,600 CU-SECONDS (CONSTRUCTED), ON AN F64</text>
+
+        <g filter="url(#b8cSk)" fill="none" stroke="#201F1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="30" y="44" width="260" height="180" rx="12" transform="rotate(-0.3 160 134)" fill="#FEF2F2" stroke="#991B1B"/>
+          <path d="M44 180 L276 180" stroke-dasharray="6 5"/>
+          <path d="M44 200 L276 200"/>
+          <rect x="252" y="76" width="10" height="124" fill="#991B1B" stroke="#991B1B"/>
+          <rect x="310" y="44" width="260" height="180" rx="12" transform="rotate(0.3 440 134)" fill="#FFFFFF"/>
+          <path d="M324 110 L556 110" stroke-dasharray="6 5"/>
+          <path d="M324 200 L556 200"/>
+          <rect x="324" y="166" width="232" height="34" rx="2" fill="#FFB900"/>
+          <rect x="590" y="44" width="260" height="180" rx="12" transform="rotate(-0.3 720 134)" fill="#FFFFFF"/>
+          <rect x="604" y="74" width="232" height="28" rx="6" fill="#FFFFFF"/>
+          <rect x="604" y="110" width="232" height="28" rx="6" fill="#E5FAFF"/>
+          <rect x="604" y="146" width="232" height="28" rx="6" fill="#EFF6FC"/>
+          <rect x="604" y="182" width="232" height="28" rx="6" fill="#50E6FF"/>
+        </g>
+
+        <text class="b8cR" x="44" y="64">BILLED IN ONE 30 s TIMEPOINT</text>
+        <text class="b8cS" x="44" y="172">F64 = 1,920 CU-s per timepoint</text>
+        <text class="b8cS" x="44" y="216">spike not to scale</text>
+        <text class="b8cA" x="324" y="64">SMOOTHED OVER 24 HOURS</text>
+        <text class="b8cS" x="324" y="104">F64 capacity</text>
+        <text class="b8cS" x="324" y="216">0 h</text>
+        <text class="b8cS" x="556" y="216" text-anchor="end">24 h</text>
+        <text class="b8cA" x="604" y="64">FUTURE USAGE ALREADY CONSUMED</text>
+        <text class="b8cL" x="614" y="92">up to 10 min: overage protection</text>
+        <text class="b8cL" x="614" y="128">10-60 min: interactive delay 20 s</text>
+        <text class="b8cL" x="614" y="164">60 min-24 h: reject interactive</text>
+        <text class="b8cL" x="614" y="200">over 24 h: reject background</text>
+
+        <text class="b8cS" x="30" y="244">2,073,600 CU-s at once: 108,000% of F64</text>
+        <text class="b8cS" x="310" y="244">720 CU-s every timepoint: +37.5% of F64</text>
+        <text class="b8cS" x="590" y="244">Only work submitted after a stage starts</text>
+        <text class="b8cS" x="590" y="260">is delayed or rejected.</text>
+
+        <text class="b8cN" x="30" y="296">Smoothing is the documented rule; the anti-lever removes it to show why a spike chart misleads.</text>
+        <text class="b8cN" x="30" y="318">Workload constructed; interactive smoothing modelled at the 5-minute minimum.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the warm band is the same close as the spike, spread the way Fabric spreads background work</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Reading the ladder<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>On a normal day the F64 never throttles: its busiest timepoint runs at 110.1% and it spends 71.5 minutes in overage protection, carrying a little debt that idle minutes burn down. Add the month-end close and the same F64 spends 541.5 minutes in interactive delay and 124.5 minutes in interactive rejection: 3,340 report queries are delayed and 1,379 rejected. Shrinking to F32 to save money makes it far worse: 1,096 minutes of interactive rejection, every one of the day's 4,995 report queries rejected, and 313.5 minutes in background rejection with 3 background jobs refused. Moving the close onto its own F32 that runs for the close day and is paused otherwise throttles nothing on either capacity, and costs 8,547.84 USD a month against 8,409.60 for the F64 alone, at 0.18 USD per CU hour (East US pay-as-you-go, Azure Retail Prices API, retrieved 7 December 2026; re-verify before delivery).</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>What is modelled, and what is not<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The workload is constructed and seeded: 17 background jobs a day across the workspaces, 4,995 interactive report queries a day, three days simulated so the carryforward is warm, day 3 reported, and the close on day 3. Interactive smoothing uses the 5-minute minimum for every query; the documented stretch up to 64 minutes for large interactive operations is not modelled, and neither are surge protection, autoscale for Spark, or capacity overage billing. A delayed query is counted and still runs in the same timepoint. The arithmetic is exact integer CU-seconds, and the Python reference <code>materials/cu_ref.py</code> reproduces every number on the ladder. The monthly cost uses a 730-hour month, a convention, and pausing is treated as stopping the meter; the pause page adds that pausing sums any remaining smoothed usage onto the bill, which the simulator does not price.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The capacity sized from the wrong chart.</strong> A finance team sees a spiky chart of operations at month end and buys a bigger capacity for the whole year. Read with smoothing, the spike was a background job spread across 24 hours that pushed the shared capacity into rejecting reports for two hours; the cheaper fix was to give that one job its own capacity for one day. The story is a constructed composite; the minutes and prices are the simulator's.</p>
+    </div>
+  </section>
+
+  <section class="section" id="exercise">
+    <div class="section-kicker">
+      <span class="klabel">Homework</span>
+      <h2>After the bench</h2>
+      <span class="tag exercise">30 min</span>
+    </div>
+    <ol>
+      <li><strong>Find a case the resolver gets "wrong" for your tenant.</strong> Pick one real role assignment at work, write it as a request, and list what the bench does not model that would change the verdict: an Entra role, an Azure Policy, a PIM activation, a custom role, a network rule.</li>
+      <li><strong>Count your own anti-lever.</strong> Find one Owner or Contributor assignment at subscription scope in your tenant. Write down the one request it was granted to fix, and what else it allows.</li>
+      <li><strong>Find your month-end job.</strong> Ask which Fabric item runs heaviest at month end and whether it is background or interactive. In the Capacity Metrics app, find the day it ran and read the throttling chart, not the operations chart.</li>
+      <li><strong>Price the split.</strong> Using the price on the widget, work out what a close-day capacity would cost at your SKU, and write one sentence on why the cost is not the only thing that decides it.</li>
+    </ol>
+  </section>
+
+  <section class="section" id="quiz">
+    <div class="section-kicker">
+      <span class="klabel">Check yourself</span>
+      <h2>Three questions</h2>
+    </div>
+    <p>Clear all three and builder session 8 gets stamped in your passport.</p>
+
+    <div class="quiz-q" data-answer="2">
+      <p class="qtext">1 · jonah's data-eng group holds Contributor on rg-lake, and the lake-guard deny assignment on bmlakeprod covers <code>*/delete</code>. What does Azure answer when jonah deletes bmlakeprod?</p>
+      <button class="qopt" type="button">A · Allowed, because Contributor's Actions include <code>*</code></button>
+      <button class="qopt" type="button">B · Allowed, because role assignments are unioned</button>
+      <button class="qopt" type="button">C · Denied: "If a deny assignment applies, access is blocked", before any role assignment is read</button>
+      <button class="qopt" type="button">D · Not granted, because Contributor is assigned one level above the account</button>
+      <p class="qwhy">jonah is not in the deny assignment's ExcludePrincipals and the operation matches <code>*/delete</code>, so the evaluation ends at the deny step (case c05). amara is excluded, so the same delete is allowed for her (c09).</p>
+    </div>
+
+    <div class="quiz-q" data-answer="0">
+      <p class="qtext">2 · What do the numbers beside the anti-lever say about Owner on bm-data-prod for lena?</p>
+      <button class="qopt" type="button">A · The blocked read passes and she goes from 1 to 13 of 22 operations, yet she still cannot read blobs in raw and still cannot delete bmlakeprod</button>
+      <button class="qopt" type="button">B · Owner fixes the read and changes nothing else</button>
+      <button class="qopt" type="button">C · Owner overrides every deny assignment in the subscription</button>
+      <button class="qopt" type="button">D · Owner grants every data action on the storage account</button>
+      <p class="qwhy">The two-number headline is the point: the fix and its cost. Owner has no DataActions, so c15 stays not granted, and the lake-guard deny assignment still blocks the delete.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="3">
+      <p class="qtext">3 · With smoothing turned off, the normal F64 day shows a 30000.0% peak timepoint and interactive rejection. Why is that view misleading?</p>
+      <button class="qopt" type="button">A · The simulator has a bug when smoothing is off</button>
+      <button class="qopt" type="button">B · F64 cannot run background jobs</button>
+      <button class="qopt" type="button">C · Peak timepoints are never above 100%</button>
+      <button class="qopt" type="button">D · Fabric spreads background work over 24 hours and interactive work over at least 5 minutes, so billing each operation in one timepoint invents throttling the real capacity never applies</button>
+      <p class="qwhy">With the documented smoothing the same day peaks at 110.1% and throttles nothing. A chart of raw operations is not a chart of what the capacity charges.</p>
+    </div>
+
+    <p class="quiz-score"></p>
+  </section>
+
+  <section class="section" id="official">
+    <div class="section-kicker">
+      <span class="klabel">Sources covered</span>
+      <h2>What this session teaches, and where it came from</h2>
+    </div>
+    <div class="covered">
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">How Azure RBAC determines access; additive model; deny assignments block</span><span class="note">What is Azure role-based access control (Azure RBAC)?, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Actions, NotActions, DataActions; NotActions is not a deny</span><span class="note">Understand Azure role definitions, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Deny assignment properties; customer-managed in private preview</span><span class="note">List Azure deny assignments; Create and deploy Azure deployment stacks in Bicep, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">The ten role definitions</span><span class="note">Azure built-in roles reference (pages updated 26 November 2026), retrieved 7 December 2026, copied verbatim</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Condition syntax for blob container name and path</span><span class="note">Azure role assignment condition format and syntax, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Timepoints, smoothing windows, carryforward, throttling stages</span><span class="note">Understand capacity throttling and smoothing (updated 20 November 2026); Capacity Metrics app compute page, Microsoft Learn, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Fabric capacity price</span><span class="note">Azure Retail Prices API, East US pay-as-you-go, retrieved 7 December 2026; re-verify before delivery</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">The 5-minute interactive window for every query; the 730-hour month</span><span class="note">Modelled and labelled on the widget; the month is a convention</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">Brackenmoor's tenant, people, assignments, workload and the capacity story</span><span class="note">Constructed</span></div>
+    </div>
+    <p class="mono" style="margin-top:14px">Every fact on this page, and its verification tier, is recorded in the course's source map.</p>
+  </section>
+
+  <section class="cheat" id="cheatsheet">
+    <h3>Builder session 8 cheat sheet <span>· pin this</span></h3>
+    <div class="grid-2">
+      <div class="cheat-item"><b>The order</b><span>Token with groups, deny assignments, role assignments unioned down the tree, Actions minus NotActions, conditions.</span></div>
+      <div class="cheat-item"><b>NotActions</b><span>A subtraction inside one role. Never a deny; another role can still grant the action.</span></div>
+      <div class="cheat-item"><b>The anti-lever</b><span>Owner on the subscription: 1 operation becomes 13 of 22. No blob reads, and the deny still holds.</span></div>
+      <div class="cheat-item"><b>Smoothing</b><span>30-second timepoints. Interactive over 5 minutes or more, background over 24 hours.</span></div>
+      <div class="cheat-item"><b>Throttling</b><span>Future usage over 10 minutes delays, over 60 minutes rejects interactive, over 24 hours rejects background.</span></div>
+      <div class="cheat-item"><b>The ladder</b><span>Close on the shared F64: 1,379 rejected. Close on its own F32: none, 8,547.84 USD a month.</span></div>
+    </div>
+  </section>
+
+  <div class="callout next">
+    <span class="nx-pill">Next session</span>
+    <p>That is the builder track. Take the two engines back to work: one request your team argues about, one capacity your bill is made of. If you have not done the leader track, session 6, The bill behind every choice, puts both halves of this bench into one platform you can defend in a budget meeting.</p>
+  </div>
+
+  <footer class="pagefoot">
+    <span>Builder session 8 of 8 · learn-azure-with-phoebe · by Phoebe Fu &nbsp;·&nbsp; 📚 <a href="https://phoebefu6.github.io/learn-with-phoebe/">Learn with Phoebe ↗</a></span>
+    <span><a href="b7-microsoft-foundry-for-data-teams.html">← Prev: Microsoft Foundry for data teams</a> &nbsp;·&nbsp; <a href="../index.html">Course home</a></span>
+  </footer>
+
+</main>
+
+<script src="../assets/azure-rbac.js?v=1"></script>
+<script src="../assets/azure-rbac-data.js?v=1"></script>
+<script src="../assets/azure-fabric-cu.js?v=1"></script>
+<script src="../assets/azure-fabric-data.js?v=1"></script>
+<script src="../assets/azure-bench.js?v=2"></script>
+<script src="../assets/app.js?v=3"></script>
+</body>
+</html>

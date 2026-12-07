@@ -1,0 +1,16 @@
+default chain, managed identity excluded -> ClientAuthenticationError
+    EnvironmentCredential
+    WorkloadIdentityCredential
+    SharedTokenCacheCredential
+    VisualStudioCodeCredential
+    AzureCliCredential
+    AzurePowerShellCredential
+    AzureDeveloperCliCredential
+    BrokerCredential
+AZURE_TOKEN_CREDENTIALS=dev (developer tools only) -> ClientAuthenticationError
+    SharedTokenCacheCredential
+    VisualStudioCodeCredential
+    AzureCliCredential
+    AzurePowerShellCredential
+    AzureDeveloperCliCredential
+    BrokerCredential

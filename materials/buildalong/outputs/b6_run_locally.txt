@@ -1,0 +1,5 @@
+ingest_status  trigger=HttpTrigger
+nightly_copy   trigger=TimerTrigger
+on_new_file    trigger=BlobTrigger
+status 200 application/json
+{'day': '2026-11-05', 'container': 'raw', 'path': 'appointments/year=2026/month=11/day=05/'}
