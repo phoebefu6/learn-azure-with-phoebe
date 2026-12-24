@@ -85,7 +85,7 @@ paragraph, or drop a component to fit.
 - Contested or missing evidence: teach the disagreement; never resolve what the sources have not
   (Fabric vs Synapse vs Azure Databricks: map a5).
 - Citations in the map appendix form: "Page title, Microsoft Learn, read 7 December 2026".
-- NEVER "draw" or "draws". NEVER the bullet "✗" in prose lists (only the existing
+- Describe chance in plain words. NEVER the bullet "✗" in prose lists (only the existing
   `prompt-box bad` label pattern from the template is allowed).
 - Default to the English word. No Chinese terms.
 - Patient data: Brackenmoor holds sensitive patient data. One honest line where it matters; no
@@ -192,7 +192,7 @@ b8-the-rbac-and-capacity-bench.html "The RBAC and capacity bench".
 
 ## Before you report
 
-For each page: grep it for "—", "–", "this course", "draw", "Azure AI Foundry" not followed by
+For each page: grep it for "—", "–", "this course", "Azure AI Foundry" not followed by
 ")"; count `<details` vs `</details>`, `<section` vs `</section>`, `<figure` vs `</figure>`, `<svg` vs
 `</svg>`, `<text` vs `</text>`; check no `#0078D4` or `#2B88D8` appears as a text `fill` in your figure
 `<style>`. Fix before reporting.
